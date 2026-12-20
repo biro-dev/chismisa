@@ -88,39 +88,46 @@ export function ContextPanel({
         }`}
       >
         {/* Panel header */}
-        <div className="flex items-center justify-between border-b border-hairline px-4 py-3">
-          <h3 className="text-sm font-semibold text-ink-text">{group.name}</h3>
+        <div className="flex items-center justify-between border-b border-hairline px-4 py-3.5">
+          <h3 className="truncate font-display text-sm font-semibold text-ink-text">
+            {group.name}
+          </h3>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close panel"
-            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink-text"
+            className="compact flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink-text"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-1 border-b border-hairline px-3 py-2">
-          <button
-            onClick={() => setTab("media")}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-              tab === "media"
-                ? "bg-gossip-deep text-white"
-                : "text-ink-muted hover:bg-surface-raised hover:text-ink-text"
-            }`}
-          >
-            Media
-          </button>
-          <button
-            onClick={() => setTab("details")}
-            className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-              tab === "details"
-                ? "bg-gossip-deep text-white"
-                : "text-ink-muted hover:bg-surface-raised hover:text-ink-text"
-            }`}
-          >
-            Details
-          </button>
+        {/* Segmented tabs */}
+        <div className="border-b border-hairline px-3.5 py-2.5">
+          <div className="flex gap-1 rounded-xl bg-ink/70 p-1">
+            <button
+              type="button"
+              onClick={() => setTab("media")}
+              className={`compact flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                tab === "media"
+                  ? "bg-gossip-deep text-white shadow-sm"
+                  : "text-ink-muted hover:text-ink-text"
+              }`}
+            >
+              Media
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("details")}
+              className={`compact flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                tab === "details"
+                  ? "bg-gossip-deep text-white shadow-sm"
+                  : "text-ink-muted hover:text-ink-text"
+              }`}
+            >
+              Details
+            </button>
+          </div>
         </div>
 
         {/* Body */}

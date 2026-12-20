@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
   },
   webDir: "public",
   android: {
-    backgroundColor: "#0a0612",
+    backgroundColor: "#09090b",
   },
 };
 

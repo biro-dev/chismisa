@@ -99,7 +99,7 @@ export function SearchModal({
     return (
       <>
         {content.slice(0, idx)}
-        <mark className="rounded bg-purple-500/40 px-0.5 text-gossip">
+        <mark className="rounded bg-gossip/25 px-1 text-ink-text">
           {content.slice(idx, idx + q.length)}
         </mark>
         {content.slice(idx + q.length)}

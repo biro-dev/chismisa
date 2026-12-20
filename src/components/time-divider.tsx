@@ -49,11 +49,13 @@ export function chatDividerLabel(
   return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-/** Centered time divider (Facebook Messenger style) — quiet, sentence case. */
+/** Centered time divider — clean modern pill badge. */
 export function TimeDivider({ label }: { label: string }) {
   return (
-    <div className="py-1.5 text-center text-xs text-ink-muted" role="separator">
-      {label}
+    <div className="my-2 flex justify-center" role="separator">
+      <span className="rounded-full border border-hairline bg-surface/80 px-3 py-0.5 text-[11px] font-medium text-ink-muted backdrop-blur-sm">
+        {label}
+      </span>
     </div>
   );
 }

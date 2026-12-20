@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CornerUpLeft, Pencil, Plus, RefreshCw, Search, Smile, Trash2, X } from "lucide-react";
+import { CornerUpLeft, Pencil, Play, Plus, RefreshCw, Search, Smile, Trash2, X } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import type { Message, MessageReaction } from "@/lib/types";
@@ -531,15 +531,15 @@ export const MessageBubble = memo(function MessageBubble({
           onPointerCancel={handlePointerCancel}
           onClick={handleBubbleClick}
           onContextMenu={handleContextMenu}
-          className={`msg-bubble-interactive relative rounded-[18px] px-4 pt-2.5 pb-3 text-sm transition-transform duration-300 [transition-timing-function:cubic-bezier(0.25,1,0.5,1)] select-none ${
+          className={`msg-bubble-interactive relative rounded-[20px] px-4 py-2.5 text-[14.5px] leading-relaxed transition-transform duration-300 [transition-timing-function:cubic-bezier(0.25,1,0.5,1)] select-none ${
             msg.deletedAt
               ? "border border-dashed border-hairline italic text-ink-muted"
               : isOwn
-              ? `bg-gossip-deep text-white ${
-                  grouped ? "rounded-br-[18px]" : "rounded-br-[6px]"
+              ? `bg-gradient-to-br from-gossip to-gossip-deep text-white shadow-sm shadow-gossip-deep/20 ${
+                  grouped ? "rounded-br-[20px]" : "rounded-br-[6px]"
                 }`
-              : `bg-surface text-ink-text ${
-                  grouped ? "rounded-bl-[18px]" : "rounded-bl-[6px]"
+              : `border border-hairline/70 bg-surface text-ink-text ${
+                  grouped ? "rounded-bl-[20px]" : "rounded-bl-[6px]"
                 }`
           }`}
           style={{
@@ -550,16 +550,16 @@ export const MessageBubble = memo(function MessageBubble({
           {/* Reply indicator */}
           {msg.replyTo && !msg.deletedAt && (
             <div
-              className={`mb-2 flex items-start gap-1.5 border-l-2 pl-2 text-xs ${
+              className={`mb-2 flex items-start gap-2 rounded-xl border-l-2 px-2.5 py-1.5 text-xs ${
                 isOwn
-                  ? "border-white/40 text-white/80"
-                  : "border-gossip/60 text-ink-muted"
+                  ? "border-white/50 bg-black/15 text-white/90"
+                  : "border-gossip bg-ink/40 text-ink-muted"
               }`}
             >
-              <CornerUpLeft className="mt-0.5 h-3 w-3 shrink-0" />
+              <CornerUpLeft className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
               <div className="min-w-0">
-                <p className="font-medium">Replying to {msg.replyTo.username}</p>
-                <p className="truncate opacity-80">
+                <p className="font-semibold">Replying to {msg.replyTo.username}</p>
+                <p className="truncate opacity-85">
                   {msg.replyTo.content || "Original message was deleted"}
                 </p>
               </div>
@@ -632,9 +632,15 @@ export const MessageBubble = memo(function MessageBubble({
                     />
                   )}
                   {msg.mediaType === "voice" && (
-                    <div className="flex items-center gap-2 rounded-xl bg-black/10 px-3 py-2">
+                    <div
+                      className={`flex min-w-[200px] items-center gap-3 rounded-2xl px-3 py-2 ${
+                        isOwn ? "bg-black/15" : "bg-ink/50"
+                      }`}
+                    >
                       <audio src={msg.mediaUrl} preload="metadata" className="hidden" id={`audio-${msg.id}`} />
                       <button
+                        type="button"
+                        aria-label="Play voice message"
                         onClick={(e) => {
                           e.stopPropagation();
                           const audio = document.getElementById(`audio-${msg.id}`) as HTMLAudioElement;
@@ -643,17 +649,32 @@ export const MessageBubble = memo(function MessageBubble({
                             else audio.pause();
                           }
                         }}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20 text-white"
+                        className={`compact flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 ${
+                          isOwn
+                            ? "bg-white/20 text-white"
+                            : "bg-gossip-deep text-white"
+                        }`}
                       >
-                        ▶
+                        <Play className="ml-0.5 h-4 w-4 fill-current" aria-hidden="true" />
                       </button>
                       <div className="flex-1">
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/20">
-                          <div className="h-full w-0 rounded-full bg-white/60" />
+                        <div className="flex h-5 items-center gap-[3px]" aria-hidden>
+                          {[35, 70, 50, 90, 65, 40, 85, 55, 75, 45, 60, 30].map(
+                            (pct, idx) => (
+                              <span
+                                key={idx}
+                                className={`w-[3px] flex-1 rounded-full ${
+                                  isOwn ? "bg-white/55" : "bg-gossip/60"
+                                }`}
+                                style={{ height: `${pct}%` }}
+                              />
+                            )
+                          )}
                         </div>
                         {msg.mediaDuration && (
-                          <p className="mt-0.5 text-[10px] opacity-70">
-                            {Math.floor(msg.mediaDuration / 60)}:{(msg.mediaDuration % 60).toString().padStart(2, "0")}
+                          <p className="mt-1 text-[10px] tabular-nums opacity-75">
+                            {Math.floor(msg.mediaDuration / 60)}:
+                            {(msg.mediaDuration % 60).toString().padStart(2, "0")}
                           </p>
                         )}
                       </div>
@@ -717,10 +738,10 @@ export const MessageBubble = memo(function MessageBubble({
                   e.stopPropagation();
                   onReact(msg.id, emoji);
                 }}
-                className={`flex items-center gap-1 rounded-full border px-2 py-1 text-xs shadow-lg transition-transform hover:scale-105 ${
+                className={`compact flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-xs shadow-md backdrop-blur-md transition-transform hover:scale-105 ${
                   reactions.some((r) => r.userId === userId)
                     ? "border-gossip bg-gossip-deep text-white"
-                    : "border-hairline bg-surface-raised text-ink-text"
+                    : "border-hairline bg-surface-raised/95 text-ink-text"
                 }`}
                 title={`${reactions.map((r) => r.username).join(", ")}`}
               >

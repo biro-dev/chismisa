@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { NativeInit } from "@/components/native-init";
 import { ToastViewport } from "@/components/toast-viewport";
 
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-display",
   subsets: ["latin"],
 });
 
@@ -16,9 +16,9 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Chismisa — Anonymous Group Chat",
+  title: "Chismisa — Real-Time Anonymous Chat",
   description:
-    "Chismisa is a playful anonymous real-time group chat. Create a group, share the code, and start chismisan!",
+    "Chismisa is a sleek real-time group & direct messaging app. Create a group, share the invite code, and start chatting.",
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -38,18 +38,15 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  // Shrink the layout viewport when the Android/iOS keyboard opens. Without
-  // this, WebView 108+ overlays the keyboard on top of the page, hiding the
-  // composer behind it (app-only bug).
   interactiveWidget: "resizes-content",
-  themeColor: "#0f0a1a",
+  themeColor: "#09090b",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${fraunces.variable} ${jakarta.variable} h-full antialiased`}
+      className={`${spaceGrotesk.variable} ${jakarta.variable} h-full antialiased`}
     >
       <body className="flex h-dvh flex-col bg-ink text-ink-text">
         <NativeInit />

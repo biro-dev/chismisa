@@ -477,6 +477,7 @@ export function Dashboard({
         onToggleTheme={toggleTheme}
         onShowCreate={() => setShowCreateModal(true)}
         onShowJoin={() => setShowJoinModal(true)}
+        onShowNewDm={() => setShowNewDmModal(true)}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onCloseSidebar={() => setSidebarOpen(false)}
@@ -485,20 +486,20 @@ export function Dashboard({
       {/* Right Panel - Chat */}
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-ink">
         {/* Mobile top bar with hamburger menu */}
-        <div className="safe-top flex items-center gap-3 border-b border-hairline px-3 py-2 md:hidden">
+        <div className="safe-top flex items-center gap-3 border-b border-hairline bg-ink/85 px-3 py-2.5 backdrop-blur-xl md:hidden">
           <button
             onClick={() => setSidebarOpen(true)}
             aria-label="Open menu"
-            className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink-text"
+            className="compact flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink-text"
             title="Open menu"
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-surface-raised">
-              <Hash className="h-3.5 w-3.5 text-gossip" />
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gossip/15 text-gossip">
+              <Hash className="h-4 w-4" aria-hidden="true" />
             </div>
-            <h2 className="text-sm font-semibold text-ink-text">
+            <h2 className="truncate font-display text-sm font-semibold text-ink-text">
               {activeDm
                 ? activeDm.otherUser.username
                 : selectedGroup
@@ -512,14 +513,14 @@ export function Dashboard({
               onClick={() => setContextOpen((v) => !v)}
               aria-label="Toggle group details"
               aria-expanded={contextOpen}
-              className={`ml-auto rounded-lg p-2 transition-colors ${
+              className={`compact ml-auto flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors ${
                 contextOpen
                   ? "bg-gossip/15 text-gossip"
                   : "text-ink-muted hover:bg-surface-raised hover:text-ink-text"
               }`}
               title="Group details"
             >
-              <Info className="h-5 w-5" />
+              <Info className="h-5 w-5" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -533,45 +534,48 @@ export function Dashboard({
           />
         ) : selectedGroup ? (
           <>
-            {/* Chat header */}
-            <div className="flex items-center justify-between border-b border-hairline px-5 py-3">
-              <div className="flex items-center gap-3">
+            {/* Chat header — frosted glass bar */}
+            <div className="flex items-center justify-between border-b border-hairline bg-ink/85 px-4 py-3 backdrop-blur-xl sm:px-6">
+              <div className="flex min-w-0 items-center gap-3">
                 <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br ${groupColor(
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${groupColor(
                     selectedGroup.name
-                  )}`}
+                  )} shadow-sm`}
                 >
-                  <span className="text-base font-bold text-white">
+                  <span className="text-sm font-bold text-white">
                     {selectedGroup.name.charAt(0).toUpperCase()}
                   </span>
                 </div>
-                <div>
-                  <h2 className="text-sm font-semibold text-ink-text">
+                <div className="min-w-0">
+                  <h2 className="truncate font-display text-[15px] font-semibold tracking-tight text-ink-text">
                     {selectedGroup.name}
                   </h2>
-                  {/* Status line — additive Messenger-style header status.
-                      Reuses the existing typing state (the bottom typing
-                      indicator is untouched); otherwise shows presence. */}
                   {typingUsers.size > 0 ? (
-                    <p className="flex items-center gap-1.5 text-xs text-gossip">
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-gossip">
                       <span
                         aria-hidden
-                        className="tea-pulse h-2 w-2 shrink-0 rounded-full bg-tea shadow-[0_0_10px_2px_rgba(246,185,59,0.4)]"
+                        className="tea-pulse h-2 w-2 shrink-0 rounded-full bg-tea"
                       />
-                      Spilling Tea…
+                      Typing…
                     </p>
                   ) : (
-                    <p className="text-xs text-ink-muted">
-                      Active
-                      {selectedGroup.memberCount > 0 &&
-                        ` · ${selectedGroup.memberCount} member${
-                          selectedGroup.memberCount === 1 ? "" : "s"
-                        }`}
+                    <p className="flex items-center gap-1.5 text-xs text-ink-muted">
+                      <span>
+                        {selectedGroup.memberCount > 0
+                          ? `${selectedGroup.memberCount} member${
+                              selectedGroup.memberCount === 1 ? "" : "s"
+                            }`
+                          : "Active"}
+                      </span>
                       {onlineCount > 0 && (
-                        <span className="ml-1.5">
-                          ·{" "}
-                          <span className="text-emerald-400">
-                            🟢 {onlineCount} online
+                        <span className="inline-flex items-center gap-1.5 text-emerald-500">
+                          <span aria-hidden className="text-ink-muted/50">·</span>
+                          <span
+                            aria-hidden
+                            className="h-2 w-2 rounded-full bg-emerald-500"
+                          />
+                          <span className="font-medium tabular-nums">
+                            {onlineCount} online
                           </span>
                         </span>
                       )}
@@ -579,38 +583,42 @@ export function Dashboard({
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
+                  type="button"
+                  onClick={() => setShowSearchModal(true)}
+                  aria-label="Search messages"
+                  className="compact flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink-text"
+                  title="Search messages"
+                >
+                  <Search className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => setContextOpen((v) => !v)}
                   aria-label="Toggle group details"
                   aria-expanded={contextOpen}
-                  className={`rounded-lg p-2 transition-colors ${
+                  className={`compact flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors ${
                     contextOpen
                       ? "bg-gossip/15 text-gossip"
                       : "text-ink-muted hover:bg-surface-raised hover:text-ink-text"
                   }`}
                   title="Group details"
                 >
-                  <Info className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => setShowSearchModal(true)}
-                  aria-label="Search messages"
-                  className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink-text"
-                  title="Search messages"
-                >
-                  <Search className="h-4 w-4" />
+                  <Info className="h-4 w-4" aria-hidden="true" />
                 </button>
                 {selectedGroup.isOwner ? (
                   <>
                     <button
+                      type="button"
                       onClick={() => setShowInviteModal(true)}
-                      className="flex items-center gap-1.5 rounded-lg border border-gossip/40 bg-gossip/10 px-3 py-1.5 text-xs font-semibold text-gossip transition-colors hover:bg-gossip/20"
+                      className="compact flex cursor-pointer items-center gap-1.5 rounded-full border border-gossip/30 bg-gossip/12 px-3 py-1.5 text-xs font-semibold text-gossip transition-colors hover:bg-gossip/20"
                     >
-                      <Copy className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Invite Code</span>
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">Invite</span>
                     </button>
                     <button
+                      type="button"
                       onClick={() =>
                         setConfirmModal({
                           type: "delete",
@@ -618,15 +626,16 @@ export function Dashboard({
                           name: selectedGroup.name,
                         })
                       }
-                      className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/20"
+                      aria-label="Delete group"
+                      className="compact flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-red-500/15 hover:text-red-400"
                       title="Delete group"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Delete</span>
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </>
                 ) : (
                   <button
+                    type="button"
                     onClick={() =>
                       setConfirmModal({
                         type: "leave",
@@ -634,11 +643,11 @@ export function Dashboard({
                         name: selectedGroup.name,
                       })
                     }
-                    className="flex items-center gap-1.5 rounded-lg border border-hairline px-3 py-1.5 text-xs font-semibold text-ink-text transition-colors hover:bg-surface-raised"
+                    aria-label="Leave group"
+                    className="compact flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink-text"
                     title="Leave group"
                   >
-                    <LogOut className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Leave</span>
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -661,18 +670,24 @@ export function Dashboard({
               className="chat-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-5"
             >
               {messages.length === 0 ? (
-                <div className="flex h-full flex-col items-center justify-center text-center">
-                  <MessageSquare className="mb-3 h-10 w-10 text-zinc-700" />
-                  <p className="text-sm text-ink-muted">
-                    No messages yet. Start the chismis! 🫢
+                <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+                  <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-surface text-gossip ring-1 ring-hairline">
+                    <MessageSquare className="h-6 w-6" aria-hidden="true" />
+                  </div>
+                  <p className="font-display text-base font-semibold text-ink-text">
+                    Start the conversation
+                  </p>
+                  <p className="mt-1 max-w-xs text-xs text-ink-muted">
+                    No messages in {selectedGroup.name} yet. Send a message,
+                    photo, or voice note below.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="mx-auto max-w-4xl space-y-3">
                   {/* Loading indicator when fetching older messages */}
                   {loadingOlder && (
                     <div className="flex justify-center py-2">
-                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-purple-500 border-t-transparent" />
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-gossip border-t-transparent" />
                     </div>
                   )}
                   {/* All caught up indicator */}
@@ -770,24 +785,26 @@ export function Dashboard({
 
             {/* Reply preview bar */}
             {replyTo && (
-              <div className="border-t border-hairline bg-surface-raised px-4 py-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs text-ink-muted">
-                    <CornerUpLeft className="h-3 w-3 text-gossip" />
-                    <span>
+              <div className="mx-auto w-full max-w-4xl px-3 pt-2 sm:px-5">
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-hairline bg-surface px-3.5 py-2">
+                  <div className="flex min-w-0 items-center gap-2 text-xs text-ink-muted">
+                    <CornerUpLeft className="h-3.5 w-3.5 shrink-0 text-gossip" aria-hidden="true" />
+                    <span className="truncate">
                       Replying to{" "}
-                      <span className="font-semibold text-gossip">
+                      <span className="font-semibold text-ink-text">
                         {replyTo.username}
                       </span>
-                      : <span className="truncate">{replyTo.content}</span>
+                      : <span>{replyTo.content}</span>
                     </span>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setReplyTo(null)}
-                    className="rounded p-0.5 text-ink-muted transition-colors hover:text-ink-text"
+                    aria-label="Cancel reply"
+                    className="compact cursor-pointer rounded-full p-1 text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink-text"
                     title="Cancel reply"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -808,10 +825,10 @@ export function Dashboard({
                   handleSendMessage(e);
                 }
               }}
-              className="safe-bottom shrink-0 px-3 pb-3 pt-2 sm:px-4 sm:pb-4"
+              className="safe-bottom mx-auto w-full max-w-4xl shrink-0 px-3 pb-3 pt-2 sm:px-5 sm:pb-4"
             >
-              {/* Floating Messenger-style composer pill */}
-              <div className="flex items-center gap-1 rounded-[24px] border border-hairline bg-surface-raised p-1.5 shadow-lg shadow-black/20">
+              {/* Floating modern composer pill */}
+              <div className="flex items-center gap-1 rounded-full border border-hairline bg-surface px-2 py-1.5 shadow-lg shadow-black/15 transition-colors focus-within:border-gossip/50 focus-within:ring-2 focus-within:ring-gossip/20">
                 <MediaPicker
                   userId={userId}
                   draft={pendingMedia}
@@ -824,7 +841,7 @@ export function Dashboard({
                   placeholder={pendingMedia ? "Add a caption…" : `Message ${selectedGroup.name}…`}
                   maxLength={2000}
                   aria-label="Message input"
-                  className="min-w-0 flex-1 rounded-full bg-transparent px-3 py-2 text-sm text-ink-text placeholder:text-ink-muted outline-none"
+                  className="min-w-0 flex-1 bg-transparent px-2.5 py-2 text-sm text-ink-text placeholder:text-ink-muted outline-none"
                 />
                 <EmojiPopover
                   onInsert={(emoji) => setMessageInput((prev) => prev + emoji)}
@@ -833,37 +850,46 @@ export function Dashboard({
                   type="submit"
                   disabled={!messageInput.trim() && !pendingMedia}
                   aria-label="Send message"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gossip-deep text-white transition-all hover:bg-gossip disabled:cursor-not-allowed disabled:opacity-40"
+                  className="compact flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-gossip to-gossip-deep text-white shadow-sm shadow-gossip-deep/30 transition-[opacity,filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <Send className="h-4 w-4" />
+                  <Send className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </form>
           </>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-            <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-surface-raised shadow-lg shadow-black/30">
-              <MessageSquare className="h-10 w-10 text-gossip" />
+            <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-gossip to-gossip-deep text-white shadow-lg shadow-gossip-deep/30">
+              <MessageSquare className="h-8 w-8" aria-hidden="true" />
             </div>
-            <h2 className="text-xl font-semibold text-ink-text">
-              Welcome to Chismisa!
+            <h2 className="font-display text-2xl font-bold tracking-tight text-ink-text">
+              Welcome to Chismisa
             </h2>
-            <p className="mt-2 max-w-sm text-sm text-ink-muted">
-              Create a group to start chatting, or join an existing one with an
-              invite code.
+            <p className="mt-2 max-w-sm text-sm leading-relaxed text-ink-muted">
+              Create a private group, join with an invite code, or message
+              someone directly.
             </p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
+                type="button"
                 onClick={() => setShowCreateModal(true)}
-                className="rounded-xl bg-gossip-deep px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-gossip"
+                className="cursor-pointer rounded-full bg-gradient-to-r from-gossip to-gossip-deep px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-gossip-deep/25 transition-[filter] hover:brightness-110"
               >
                 Create Group
               </button>
               <button
+                type="button"
                 onClick={() => setShowJoinModal(true)}
-                className="rounded-xl border border-hairline px-5 py-2.5 text-sm font-semibold text-ink-text transition-colors hover:bg-surface-raised"
+                className="cursor-pointer rounded-full border border-hairline bg-surface px-5 py-2.5 text-sm font-semibold text-ink-text transition-colors hover:bg-surface-raised"
               >
                 Join Group
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNewDmModal(true)}
+                className="cursor-pointer rounded-full border border-hairline bg-surface px-5 py-2.5 text-sm font-semibold text-ink-text transition-colors hover:bg-surface-raised"
+              >
+                New DM
               </button>
             </div>
           </div>

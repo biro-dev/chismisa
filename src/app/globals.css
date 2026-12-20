@@ -1,32 +1,36 @@
 @import "tailwindcss";
 
-/* ─── Chismisa design tokens — "after-hours" ───────────────────────────────
-   Dark is the signature mode; light mode lives in the same hue family.
-   Components read these via Tailwind utilities (bg-ink, bg-surface,
-   text-ink-muted, bg-gossip, ...) instead of hardcoded hex values. */
+/* ─── Chismisa modern design tokens ─────────────────────────────────────────
+   Clean neutral obsidian dark mode & crisp pure-white light mode with a
+   vibrant electric indigo accent (WCAG AA 6.3:1 with white text). */
 :root {
-  --ink: #0f0a1a;
-  --surface: #1c1430;
-  --surface-raised: #271c42;
-  --gossip: #e63e86;
-  /* AA (4.7:1) with white text — used for own bubbles & primary buttons */
-  --gossip-deep: #d1337a;
-  --tea: #f6b93b;
-  --ink-text: #f3ecff;
-  --ink-muted: #9686b5;
-  --hairline: rgba(150, 134, 181, 0.16);
+  --ink: #09090b;
+  --surface: #121216;
+  --surface-raised: #1c1c22;
+  --gossip: #6366f1;
+  /* AA (6.3:1) with white text — used for own bubbles & primary actions */
+  --gossip-deep: #4f46e5;
+  --tea: #f59e0b;
+  --ink-text: #f4f4f5;
+  --ink-muted: #9898a6;
+  --hairline: rgba(255, 255, 255, 0.08);
 
   --background: var(--ink);
   --foreground: var(--ink-text);
+  color-scheme: dark;
 }
 
 [data-theme="light"] {
-  --ink: #fbf6ff;
-  --surface: #f0e6fb;
+  --ink: #ffffff;
+  --surface: #f4f4f7;
   --surface-raised: #ffffff;
-  --ink-text: #241934;
-  --ink-muted: #6b5e85;
-  --hairline: rgba(36, 25, 52, 0.12);
+  --gossip: #4f46e5;
+  --gossip-deep: #4338ca;
+  --tea: #d97706;
+  --ink-text: #09090b;
+  --ink-muted: #52525b;
+  --hairline: rgba(9, 9, 11, 0.09);
+  color-scheme: light;
 }
 
 @theme inline {
@@ -42,94 +46,64 @@
   --color-ink-muted: var(--ink-muted);
   --color-hairline: var(--hairline);
   --font-sans: var(--font-jakarta);
-  --font-display: var(--font-fraunces);
+  --font-display: var(--font-display);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-jakarta), Arial, Helvetica, sans-serif;
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
 }
 
-[data-theme="light"] .bg-\[\#0a0612\] {
-  background: #f4f1fa !important;
-}
-
-[data-theme="light"] .bg-\[\#0d0818\] {
-  background: #ece7f5 !important;
-}
-
-[data-theme="light"] .bg-\[\#120a1f\] {
-  background: #ffffff !important;
-}
-
-[data-theme="light"] .bg-\[\#150d24\] {
-  background: #ffffff !important;
-}
-
+/* Legacy light-mode fallbacks for any zinc utility classes in admin/aux views */
 [data-theme="light"] .text-zinc-100 {
-  color: #1a1425 !important;
+  color: #09090b !important;
 }
-
 [data-theme="light"] .text-zinc-200 {
-  color: #2a2138 !important;
+  color: #18181b !important;
 }
-
 [data-theme="light"] .text-zinc-300 {
-  color: #3d3452 !important;
+  color: #27272a !important;
 }
-
 [data-theme="light"] .text-zinc-400 {
-  color: #5a5170 !important;
+  color: #52525b !important;
 }
-
 [data-theme="light"] .text-zinc-500 {
-  color: #6e6584 !important;
+  color: #71717a !important;
 }
-
 [data-theme="light"] .border-zinc-800\/60,
 [data-theme="light"] .border-zinc-800 {
-  border-color: #d8d2e8 !important;
+  border-color: rgba(9, 9, 11, 0.1) !important;
 }
-
 [data-theme="light"] .border-zinc-700\/60,
 [data-theme="light"] .border-zinc-700 {
-  border-color: #c5bed8 !important;
+  border-color: rgba(9, 9, 11, 0.14) !important;
 }
-
 [data-theme="light"] .bg-zinc-800 {
-  background: #e4def0 !important;
+  background: #e4e4e7 !important;
 }
-
 [data-theme="light"] .bg-zinc-900\/60 {
-  background: #ffffff !important;
+  background: #f4f4f5 !important;
 }
 
-[data-theme="light"] ::-webkit-scrollbar-track {
-  background: #e4def0;
-}
-
-[data-theme="light"] ::-webkit-scrollbar-thumb {
-  background: #b8aed0;
-}
-
-/* Custom scrollbar for the dark theme */
+/* Subtle modern scrollbars (adapts to dark/light automatically via tokens) */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #120a1f;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #3b2a5e;
-  border-radius: 4px;
+  background: var(--hairline);
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #4d3a7a;
+  background: var(--ink-muted);
 }
 
 /* Smooth fade-in animation */
@@ -145,14 +119,14 @@ body {
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.2s ease-out;
+  animation: fadeIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Pop-in animation for the reaction picker bar */
 @keyframes popIn {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.9);
+    transform: translateY(6px) scale(0.92);
   }
   to {
     opacity: 1;
@@ -165,15 +139,15 @@ body {
   transform-origin: bottom center;
 }
 
-/* Facebook-style springy pop-in for the reaction picker */
+/* Springy pop-in for the reaction picker */
 @keyframes reactionPickerPop {
   0% {
     opacity: 0;
-    transform: translateY(10px) scale(0.6);
+    transform: translateY(10px) scale(0.7);
   }
   60% {
     opacity: 1;
-    transform: translateY(-2px) scale(1.05);
+    transform: translateY(-2px) scale(1.04);
   }
   100% {
     opacity: 1;
@@ -182,19 +156,19 @@ body {
 }
 
 .animate-reaction-picker {
-  animation: reactionPickerPop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: reactionPickerPop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
   transform-origin: bottom center;
 }
 
-/* Staggered emoji pop-in (each emoji animates in slightly after the previous) */
+/* Staggered emoji pop-in */
 @keyframes emojiPopIn {
   0% {
     opacity: 0;
-    transform: scale(0.3) translateY(8px);
+    transform: scale(0.35) translateY(8px);
   }
   60% {
     opacity: 1;
-    transform: scale(1.2) translateY(-2px);
+    transform: scale(1.18) translateY(-2px);
   }
   100% {
     opacity: 1;
@@ -203,16 +177,16 @@ body {
 }
 
 .animate-emoji-pop {
-  animation: emojiPopIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  animation: emojiPopIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
 
 /* Selected emoji bounce (on release) */
 @keyframes emojiBounce {
   0% {
-    transform: scale(1.5);
+    transform: scale(1.45);
   }
   50% {
-    transform: scale(1.1);
+    transform: scale(1.08);
   }
   100% {
     transform: scale(1);
@@ -223,24 +197,18 @@ body {
   animation: emojiBounce 0.2s ease-out;
 }
 
-/* Performance: skip rendering/painting for off-screen message bubbles.
-   The browser only renders bubbles that are near the viewport. */
+/* Performance: skip rendering/painting for off-screen message bubbles */
 .msg-bubble {
   content-visibility: auto;
   contain-intrinsic-size: auto 80px;
 }
 
-/* Performance: contain layout/paint for the bubble content so changes
-   inside a bubble don't trigger layout/paint outside of it. */
 .msg-bubble-content {
   contain: layout style;
 }
 
 /* Allow vertical scrolling over bubbles while capturing horizontal drags
-   for the swipe-to-reply gesture. Selection must stay fully disabled here:
-   the native long-press "select to copy" UI fires pointercancel, which kills
-   the long-press timer before the reaction overlay can open. -webkit-*
-   prefixes are required on older iOS/Android WebViews. */
+   for swipe-to-reply. Selection disabled on touch to preserve long-press. */
 .msg-bubble-interactive {
   touch-action: pan-y;
   -webkit-user-select: none;
@@ -248,9 +216,6 @@ body {
   -webkit-touch-callout: none;
 }
 
-/* Pointer devices (desktop) can still select and copy message text — but
-   never inside the native app, where the WebView may match this media query
-   and break the long-press gesture. */
 @media (hover: hover) and (pointer: fine) {
   html:not(.native-app) .msg-bubble-interactive {
     -webkit-user-select: text;
@@ -258,17 +223,12 @@ body {
   }
 }
 
-/* The chat transcript must never expose selectable text to the native
-   long-press "select to copy" UI: it hijacks the long-press reaction
-   gesture. Desktop keeps selection inside bubbles via the override above. */
 .chat-scroll {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
 
-/* Belt-and-braces for the native app: no text selection anywhere except
-   form fields, regardless of what the WebView's media queries report. */
 html.native-app body {
   -webkit-user-select: none;
   user-select: none;
@@ -283,8 +243,8 @@ html.native-app textarea {
 /* Highlight flash for a message jumped to via search results */
 @keyframes messageHighlight {
   0%, 60% {
-    background-color: rgba(230, 62, 134, 0.22);
-    border-radius: 12px;
+    background-color: rgba(99, 102, 241, 0.22);
+    border-radius: 14px;
   }
   100% {
     background-color: transparent;
@@ -312,11 +272,7 @@ html.native-app textarea {
   padding-right: env(safe-area-inset-right);
 }
 
-/* Version-proof app height: 100dvh is only understood by Chromium 108+.
-   On older Android System WebViews the dvh declaration is discarded, so a
-   plain 100vh fallback must come first or the layout grows with content and
-   pushes the composer off-screen. The Capacitor WebView has no browser
-   chrome, so 100vh is solid there; modern WebViews get the finer dvh. */
+/* Version-proof app height */
 .app-h {
   height: var(--app-h, 100vh);
 }
@@ -327,7 +283,6 @@ html.native-app textarea {
   }
 }
 
-/* Same fallback pattern for the emoji picker's max height. */
 .app-max-h {
   max-height: 88vh;
 }
@@ -338,7 +293,7 @@ html.native-app textarea {
   }
 }
 
-/* One deliberate motion moment: a message arriving/sending gently rises in */
+/* Gentle message arrival */
 @keyframes bubbleIn {
   from {
     opacity: 0;
@@ -354,7 +309,7 @@ html.native-app textarea {
   animation: bubbleIn 0.16s ease-out;
 }
 
-/* Typing indicator: a soft tea-gold breathing glow — "about to spill" */
+/* Typing indicator pulse */
 @keyframes teaPulse {
   0%,
   100% {
@@ -373,37 +328,36 @@ html.native-app textarea {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-bubble-in,
+  .animate-fade-in,
+  .animate-pop-in,
+  .animate-reaction-picker,
+  .animate-emoji-pop,
+  .animate-emoji-bounce,
   .tea-pulse {
     animation: none;
   }
 }
 
-/* ─── Accessibility: focus indicators ───────────────────────────────────────
-   The default browser focus ring is invisible on dark backgrounds. These
-   tokens give every focusable element a clear, high-contrast focus state
-   without clashing with the gossip-pink accent. */
+/* Accessibility: crisp visible focus indicators */
 :focus-visible {
   outline: 2px solid var(--gossip);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
-/* Buttons that use bg-gossip already have a strong fill — override the ring
-   to use the deeper gossip tone so it reads against the pink surface. */
 button:focus-visible,
 a:focus-visible {
-  outline-color: var(--gossip-deep);
+  outline-color: var(--gossip);
 }
 
-/* Subtle button press feedback for interactive elements */
+/* Subtle tactile press feedback */
 button:not(:disabled):active,
 a:active {
   transform: scale(0.98);
   transition: transform 100ms ease-out;
 }
 
-/* Visually-hidden but accessible to screen readers — for skip links and
-   status text that should be read aloud but never visible. */
+/* Visually-hidden screen-reader helper */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -416,17 +370,17 @@ a:active {
   border-width: 0;
 }
 
-/* Skip link — hidden until focused via keyboard navigation */
+/* Skip link */
 .skip-link {
   position: absolute;
   top: -100%;
   left: 0;
   z-index: 100;
   padding: 0.75rem 1rem;
-  background: var(--gossip);
+  background: var(--gossip-deep);
   color: white;
   font-weight: 600;
-  border-radius: 0 0 6px 0;
+  border-radius: 0 0 8px 0;
   transform: translateY(-100%);
   transition: transform 150ms ease-out;
 }
@@ -435,8 +389,7 @@ a:active {
   transform: translateY(0);
 }
 
-/* Ensure interactive elements hit at least 44×44px on touch devices so users
-   don't have to aim precisely at small targets. */
+/* Ensure touch targets hit 44x44px on touch devices */
 @media (pointer: coarse) {
   button:not(.compact),
   a:not(.compact) {
