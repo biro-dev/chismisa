@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { getMessaging } from "@/lib/firebase";
 import { triggerGroupEvent } from "@/lib/pusher";
+import { isValidMediaUrl } from "@/lib/media-url";
 
 export type MessageResult = {
   error?: string;
@@ -156,12 +157,18 @@ export async function sendMessageAction(formData: FormData): Promise<MessageResu
     return { error: "Message is too long (max 2000 characters)." };
   }
 
-  // Validate media type if media is present
+  // Validate media type and URL if media is present
   if (mediaType && !["image", "video", "voice"].includes(mediaType)) {
     return { error: "Invalid media type." };
   }
   if (mediaUrl && !mediaType) {
     return { error: "Media type is required when media URL is provided." };
+  }
+  if (mediaUrl && !isValidMediaUrl(mediaUrl)) {
+    return { error: "Invalid media URL." };
+  }
+  if (mediaThumb && !isValidMediaUrl(mediaThumb)) {
+    return { error: "Invalid media thumbnail URL." };
   }
 
   try {
@@ -546,11 +553,13 @@ export async function getMessages(groupId: string) {
       userId: r.userId,
       username: r.user.username,
     })),
-    mediaUrl: m.mediaUrl,
-    mediaType: m.mediaType as "image" | "video" | "voice" | null,
-    mediaThumb: m.mediaThumb,
-    mediaSize: m.mediaSize,
-    mediaDuration: m.mediaDuration,
+    mediaUrl: m.deletedAt ? null : m.mediaUrl,
+    mediaType: m.deletedAt
+      ? null
+      : (m.mediaType as "image" | "video" | "voice" | null),
+    mediaThumb: m.deletedAt ? null : m.mediaThumb,
+    mediaSize: m.deletedAt ? null : m.mediaSize,
+    mediaDuration: m.deletedAt ? null : m.mediaDuration,
   }));
 }
 

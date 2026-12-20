@@ -1,12 +1,9 @@
 "use server";
 
 import { checkRateLimit } from "@/lib/rate-limit";
+import { setAdminCookie, verifyAdminSecret } from "@/lib/admin-auth";
 import {
-  ADMIN_COOKIE,
-  verifyAdminSecret,
-} from "@/lib/admin-auth";
-import {
-  ANALYTICS_COOKIE,
+  setAnalyticsCookie,
   verifyAnalyticsSecret,
 } from "@/lib/analytics-auth";
 
@@ -35,23 +32,13 @@ export async function loginMasterAction(
     return { error: "Too many attempts. Please try again in a minute." };
   }
 
-  const { cookies } = await import("next/headers");
-  const cookieStore = await cookies();
-  const cookieBase = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
-    maxAge: 60 * 60 * 8, // 8 hours
-    path: "/",
-  };
-
   if (verifyAdminSecret(secret)) {
-    cookieStore.set(ADMIN_COOKIE, secret, cookieBase);
+    await setAdminCookie();
     return { destination: "admin" };
   }
 
   if (verifyAnalyticsSecret(secret)) {
-    cookieStore.set(ANALYTICS_COOKIE, secret, cookieBase);
+    await setAnalyticsCookie();
     return { destination: "analytics" };
   }
 

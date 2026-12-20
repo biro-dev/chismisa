@@ -14,8 +14,13 @@ const sessionMock = vi.hoisted(() => ({
   getSession: vi.fn(),
 }));
 
+const rateLimitMock = vi.hoisted(() => ({
+  checkRateLimit: vi.fn(),
+}));
+
 vi.mock("@/lib/db", () => ({ db: dbMock }));
 vi.mock("@/lib/session", () => sessionMock);
+vi.mock("@/lib/rate-limit", () => rateLimitMock);
 
 import { loginAction } from "@/lib/actions/auth";
 
@@ -34,6 +39,7 @@ const existingUser = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  rateLimitMock.checkRateLimit.mockResolvedValue(null);
 });
 
 describe("loginAction", () => {

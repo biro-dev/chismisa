@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import {
   getAnalyticsStats,
-  loginAnalyticsAction,
   logoutAnalyticsAction,
 } from "@/lib/actions/analytics";
 
@@ -44,54 +43,36 @@ type AnalyticsData = {
 
 export function AnalyticsPanel() {
   const router = useRouter();
-  const secretRef = useRef<string>("");
-  const [isReady, setIsReady] = useState(false);
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // On mount: read secret from sessionStorage and ensure the cookie is set
-  useEffect(() => {
-    const secret = sessionStorage.getItem("analytics_secret") || "";
-    secretRef.current = secret;
-    if (!secret) {
-      sessionStorage.removeItem("analytics_secret");
-      logoutAnalyticsAction()
-        .catch(() => {})
-        .finally(() => router.replace("/admin"));
-      return;
-    }
-    loginAnalyticsAction(secret)
-      .then((result) => {
-        if (result.error) {
-          sessionStorage.removeItem("analytics_secret");
-          router.replace("/admin");
-        } else {
-          setIsReady(true);
-        }
-      })
-      .catch(() => router.replace("/admin"));
-  }, [router]);
-
   const refresh = useCallback(async () => {
-    if (!secretRef.current) return;
     setLoading(true);
     try {
-      const stats = await getAnalyticsStats(secretRef.current);
-      if (stats) setData(stats as AnalyticsData);
+      const stats = await getAnalyticsStats();
+      if (!stats) {
+        router.replace("/admin");
+        return;
+      }
+      setData(stats as AnalyticsData);
     } catch {
       // transient - keep the last good data
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [router]);
 
-  // Load stats once verified, then poll every 30s
+  // Load stats on mount, then poll every 30s
   useEffect(() => {
-    if (!isReady) return;
     let cancelled = false;
-    getAnalyticsStats(secretRef.current)
+    getAnalyticsStats()
       .then((stats) => {
-        if (stats && !cancelled) setData(stats as AnalyticsData);
+        if (cancelled) return;
+        if (!stats) {
+          router.replace("/admin");
+          return;
+        }
+        setData(stats as AnalyticsData);
       })
       .catch(() => {});
     const interval = setInterval(() => {
@@ -101,21 +82,12 @@ export function AnalyticsPanel() {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [isReady, refresh]);
+  }, [refresh, router]);
 
   const handleLogout = async () => {
     await logoutAnalyticsAction().catch(() => {});
-    sessionStorage.removeItem("analytics_secret");
     router.replace("/admin");
   };
-
-  if (!isReady) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-ink">
-        <p className="text-sm text-ink-muted">Verifying access...</p>
-      </div>
-    );
-  }
 
   const formatPeriod = (
     label: string,

@@ -145,6 +145,13 @@ export async function GET(request: NextRequest) {
         userId: r.userId,
         username: r.user.username,
       })),
+      mediaUrl: m.deletedAt ? null : (m.mediaUrl ?? null),
+      mediaType: m.deletedAt
+        ? null
+        : ((m.mediaType as "image" | "video" | "voice" | null) ?? null),
+      mediaThumb: m.deletedAt ? null : (m.mediaThumb ?? null),
+      mediaSize: m.deletedAt ? null : (m.mediaSize ?? null),
+      mediaDuration: m.deletedAt ? null : (m.mediaDuration ?? null),
     }))
   );
 }

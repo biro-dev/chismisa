@@ -3,6 +3,8 @@
 import { db } from "@/lib/db";
 import {
   ANALYTICS_COOKIE,
+  isAnalyticsCookieValid,
+  setAnalyticsCookie,
   verifyAnalyticsSecret,
 } from "@/lib/analytics-auth";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -25,15 +27,7 @@ export async function loginAnalyticsAction(secret: string) {
   if (!verifyAnalyticsSecret(secret)) {
     return { error: "Invalid master key." };
   }
-  const { cookies } = await import("next/headers");
-  const cookieStore = await cookies();
-  cookieStore.set(ANALYTICS_COOKIE, secret, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 60 * 60 * 8, // 8 hours
-    path: "/",
-  });
+  await setAnalyticsCookie();
   return { success: true };
 }
 
@@ -49,8 +43,8 @@ export async function logoutAnalyticsAction() {
  * Read-only analytics for the analytics panel. Returns null when the
  * provided secret isn't the analytics master key.
  */
-export async function getAnalyticsStats(secret: string) {
-  if (!verifyAnalyticsSecret(secret)) return null;
+export async function getAnalyticsStats() {
+  if (!(await isAnalyticsCookieValid())) return null;
 
   const now = new Date();
   const oneMinuteAgo = new Date(now.getTime() - ONLINE_WINDOW_MS);

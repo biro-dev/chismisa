@@ -617,7 +617,7 @@ export const MessageBubble = memo(function MessageBubble({
                       className="max-h-60 max-w-full cursor-pointer rounded-xl object-contain"
                       onClick={() => {
                         // Open fullscreen lightbox
-                        window.open(msg.mediaUrl!, "_blank");
+                        window.open(msg.mediaUrl!, "_blank", "noopener,noreferrer");
                       }}
                     />
                   )}

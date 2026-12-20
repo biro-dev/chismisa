@@ -149,7 +149,7 @@ export function ContextPanel({
                   item.type === "image" ? (
                     <button
                       key={item.id}
-                      onClick={() => window.open(item.url, "_blank")}
+                      onClick={() => window.open(item.url, "_blank", "noopener,noreferrer")}
                       title={`Shared by ${item.username}`}
                       className="group relative aspect-square overflow-hidden rounded-md"
                     >
@@ -178,7 +178,7 @@ export function ContextPanel({
                       <a
                         href={item.url}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         aria-label="Open video"
                         className="absolute inset-0 flex items-center justify-center bg-black/20 text-white transition-colors hover:bg-black/40"
                       >

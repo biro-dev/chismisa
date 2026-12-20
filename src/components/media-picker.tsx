@@ -28,9 +28,8 @@ type MediaPickerProps = {
 };
 
 /**
- * Request microphone permission on native platforms (Android/iOS).
- * Uses Capacitor's Permissions API if available, otherwise falls back to getUserMedia.
- * Returns true if granted, false if denied or unavailable.
+ * Request microphone permission on native platforms (Android/iOS) and web.
+ * Uses getUserMedia to trigger the platform/browser permission dialog.
  */
 async function requestMicrophonePermission(): Promise<{ granted: boolean; denied: boolean }> {
   try {
@@ -39,28 +38,7 @@ async function requestMicrophonePermission(): Promise<{ granted: boolean; denied
       return { granted: false, denied: false };
     }
 
-    // On native platforms, try to use Capacitor Permissions API if available
-    if (Capacitor.isNativePlatform()) {
-      try {
-        // Dynamically import @capacitor/permissions if available
-        const { Permissions } = await import("@capacitor/permissions");
-        const check = await Permissions.query({ name: "microphone" as any });
-        
-        if (check.state === "granted") {
-          return { granted: true, denied: false };
-        } else if (check.state === "denied") {
-          return { granted: false, denied: true };
-        }
-        
-        // Request permission
-        const request = await Permissions.request({ name: "microphone" as any });
-        return { granted: request.state === "granted", denied: request.state === "denied" };
-      } catch {
-        // @capacitor/permissions not installed, fall through to getUserMedia
-      }
-    }
-
-    // Fallback: use getUserMedia to trigger permission dialog
+    // Trigger permission dialog via getUserMedia
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     // Immediately stop the stream - we just wanted to check permission
     stream.getTracks().forEach((track) => track.stop());
@@ -76,15 +54,6 @@ async function requestMicrophonePermission(): Promise<{ granted: boolean; denied
 }
 
 /**
- * Check if microphone permission is granted.
- * Returns true if granted, false if denied or unavailable.
- */
-async function checkMicrophonePermission(): Promise<boolean> {
-  const result = await requestMicrophonePermission();
-  return result.granted;
-}
-
-/**
  * Composer media controls — Messenger-style, never blocking:
  *
  * - Picking a photo/video (or stopping a voice recording) creates a draft
@@ -96,7 +65,6 @@ async function checkMicrophonePermission(): Promise<boolean> {
  */
 export function MediaPicker({ userId, draft, onDraftChange }: MediaPickerProps) {
   const [error, setError] = useState<string | null>(null);
-  const [micPermissionGranted, setMicPermissionGranted] = useState<boolean | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
 
@@ -216,7 +184,6 @@ export function MediaPicker({ userId, draft, onDraftChange }: MediaPickerProps) 
       const permission = await requestMicrophonePermission();
       
       if (!permission.granted) {
-        setMicPermissionGranted(false);
         // Provide helpful instructions based on platform
         const isNative = Capacitor.isNativePlatform();
         if (permission.denied) {
@@ -234,7 +201,6 @@ export function MediaPicker({ userId, draft, onDraftChange }: MediaPickerProps) 
       
       // Permission granted - get the audio stream
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      setMicPermissionGranted(true);
       
       const options = mimeType ? { mimeType } : undefined;
       const mediaRecorder = new MediaRecorder(stream, options);
@@ -276,7 +242,6 @@ export function MediaPicker({ userId, draft, onDraftChange }: MediaPickerProps) 
       // Handle specific error types
       if (err instanceof Error) {
         if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
-          setMicPermissionGranted(false);
           // Provide helpful instructions based on platform
           const isNative = Capacitor.isNativePlatform();
           const instructions = isNative

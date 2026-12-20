@@ -26,7 +26,6 @@ import {
   getGroupMessagesAction,
   getDmConversationsAction,
   getDmMessagesAction,
-  loginAdminAction,
   logoutAdminAction,
 } from "@/lib/actions/admin";
 
@@ -200,8 +199,6 @@ function AdminMessageItem({ msg }: { msg: AdminMessageShape }) {
 
 export function AdminPanel() {
   const router = useRouter();
-  const [isReady, setIsReady] = useState(false);
-  const secretRef = useRef<string>("");
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -238,67 +235,48 @@ export function AdminPanel() {
   const [removingMember, setRemovingMember] = useState<string | null>(null);
   const [membersError, setMembersError] = useState("");
 
-  // On mount: read secret from sessionStorage and ensure cookie is set
-  useEffect(() => {
-    const secret = sessionStorage.getItem("admin_secret") || "";
-    secretRef.current = secret;
-    if (!secret) {
-      // The cookie may still be valid (e.g. the admin opened a new tab,
-      // where sessionStorage starts empty). Clear the cookie and route back
-      // to the unified /admin login — no loop possible.
-      sessionStorage.removeItem("admin_secret");
-      logoutAdminAction()
-        .catch(() => {})
-        .finally(() => router.replace("/admin"));
-      return;
-    }
-    loginAdminAction(secret)
-      .then((result) => {
-        if (result.error) {
-          sessionStorage.removeItem("admin_secret");
-          router.replace("/admin");
-        } else {
-          setIsReady(true);
-        }
-      })
-      .catch(() => router.replace("/admin"));
-  }, [router]);
-
   const handleLogout = async () => {
     await logoutAdminAction();
-    sessionStorage.removeItem("admin_secret");
     router.replace("/admin");
   };
 
   const refreshStats = async () => {
     setLoading(true);
     try {
-      const data = await getAdminStats(secretRef.current);
-      if (data) setStats(data);
+      const data = await getAdminStats();
+      if (!data) {
+        router.replace("/admin");
+        return;
+      }
+      setStats(data);
     } finally {
       setLoading(false);
     }
   };
 
-  // Load stats once the session is verified
+  // Load stats on mount (the page route already verified the signed httpOnly cookie)
   useEffect(() => {
-    if (!isReady) return;
     let cancelled = false;
-    getAdminStats(secretRef.current)
+    getAdminStats()
       .then((data) => {
-        if (data && !cancelled) setStats(data);
+        if (cancelled) return;
+        if (!data) {
+          router.replace("/admin");
+          return;
+        }
+        setStats(data);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [isReady]);
+  }, [router]);
 
   const handleDeleteGroup = async (groupId: string) => {
     if (!confirm("Delete this group and all its messages?")) return;
     setDeleting(groupId);
     try {
-      await deleteGroupAction(secretRef.current, groupId);
+      await deleteGroupAction(groupId);
       if (selectedGroup === groupId) {
         setSelectedGroup(null);
         setGroupMessages(null);
@@ -324,7 +302,7 @@ export function AdminPanel() {
     setMessagesError("");
     lastMessageTimeRef.current = null;
     try {
-      const data = await getGroupMessagesAction(secretRef.current, groupId);
+      const data = await getGroupMessagesAction(groupId);
       if (data) {
         setGroupMessages(data);
         setMessagesError("");
@@ -357,7 +335,7 @@ export function AdminPanel() {
       if (document.hidden) return;
       try {
         const since = lastMessageTimeRef.current || undefined;
-        const data = await getGroupMessagesAction(secretRef.current, selectedGroup, since);
+        const data = await getGroupMessagesAction(selectedGroup, since);
         if (data) {
           setGroupMessages((prev) => {
             if (!prev) return data;
@@ -403,7 +381,7 @@ export function AdminPanel() {
   const loadDmConversations = useCallback(async () => {
     setDmListLoading(true);
     try {
-      const list = await getDmConversationsAction(secretRef.current);
+      const list = await getDmConversationsAction();
       setDmList(list ?? []);
     } catch (err) {
       console.error("Load DM conversations error:", err);
@@ -419,7 +397,7 @@ export function AdminPanel() {
     setDmError("");
     lastDmMessageTimeRef.current = null;
     try {
-      const data = await getDmMessagesAction(secretRef.current, conversationId);
+      const data = await getDmMessagesAction(conversationId);
       if (data) {
         setDmMessages(data);
         if (data.messages.length > 0) {
@@ -450,11 +428,7 @@ export function AdminPanel() {
       if (document.hidden) return;
       try {
         const since = lastDmMessageTimeRef.current || undefined;
-        const data = await getDmMessagesAction(
-          secretRef.current,
-          selectedDm,
-          since
-        );
+        const data = await getDmMessagesAction(selectedDm, since);
         if (data) {
           setDmMessages((prev) => {
             if (!prev) return data;
@@ -505,7 +479,7 @@ export function AdminPanel() {
     setMembersLoading(true);
     setMembersError("");
     try {
-      const data = await getGroupMembersAction(secretRef.current, groupId);
+      const data = await getGroupMembersAction(groupId);
       if (data) {
         setMembersModal(data);
       } else {
@@ -525,10 +499,10 @@ export function AdminPanel() {
     setRemovingMember(userId);
     setMembersError("");
     try {
-      const result = await removeMemberAction(secretRef.current, membersModal.id, userId);
+      const result = await removeMemberAction(membersModal.id, userId);
       if (result.success) {
         // Refresh member list
-        const data = await getGroupMembersAction(secretRef.current, membersModal.id);
+        const data = await getGroupMembersAction(membersModal.id);
         if (data) {
           setMembersModal(data);
         }
@@ -541,17 +515,6 @@ export function AdminPanel() {
       setRemovingMember(null);
     }
   };
-
-  if (!isReady) {
-    return (
-      <div className="flex flex-1 items-center justify-center p-4">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-purple-500 border-t-transparent" />
-          <p className="text-sm text-ink-muted">Verifying access…</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="app-h flex overflow-hidden">

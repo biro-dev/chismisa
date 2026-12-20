@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { createSession, deleteSession, getSession } from "@/lib/session";
 
 export type AuthState = {
@@ -16,6 +17,20 @@ export async function loginAction(
 ): Promise<AuthState> {
   const username = (formData.get("username") as string)?.trim();
   const password = (formData.get("password") as string) || "";
+
+  let ip = "unknown";
+  try {
+    const { headers } = await import("next/headers");
+    const headerList = await headers();
+    ip = headerList.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  } catch {
+    // Outside a Next.js request context (e.g. unit tests)
+  }
+
+  const limited = await checkRateLimit(`login:${ip}`, 10, 60_000);
+  if (limited) {
+    return { error: "Too many login attempts. Please try again in a minute." };
+  }
 
   if (!username || !password) {
     return { error: "Username and password are required." };

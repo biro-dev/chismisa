@@ -112,6 +112,11 @@ export async function GET(request: NextRequest) {
         userId: r.userId,
         username: r.user.username,
       })),
+      mediaUrl: m.mediaUrl ?? null,
+      mediaType: (m.mediaType as "image" | "video" | "voice" | null) ?? null,
+      mediaThumb: m.mediaThumb ?? null,
+      mediaSize: m.mediaSize ?? null,
+      mediaDuration: m.mediaDuration ?? null,
     }))
   );
 }

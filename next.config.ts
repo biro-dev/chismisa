@@ -34,6 +34,7 @@ const nextConfig: NextConfig = {
               "script-src 'self' 'unsafe-inline'",
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https://*.firebasestorage.app https://firebasestorage.googleapis.com",
+              "media-src 'self' blob: https://*.firebasestorage.app https://firebasestorage.googleapis.com",
               "font-src 'self'",
               "connect-src 'self' wss://*.pusher.com https://*.pusher.com https://*.googleapis.com https://*.firebaseio.com https://*.firebasestorage.app",
               "worker-src 'self' blob:",

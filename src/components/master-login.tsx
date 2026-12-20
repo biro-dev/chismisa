@@ -27,10 +27,8 @@ export function MasterLogin() {
         return;
       }
       if (result.destination === "analytics") {
-        sessionStorage.setItem("analytics_secret", secret);
         router.push("/chismis-analytics");
       } else {
-        sessionStorage.setItem("admin_secret", secret);
         router.push("/chismis-admin");
       }
     } catch {

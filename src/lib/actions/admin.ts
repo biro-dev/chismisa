@@ -3,6 +3,8 @@
 import { db } from "@/lib/db";
 import {
   ADMIN_COOKIE,
+  isAdminCookieValid,
+  setAdminCookie,
   verifyAdminSecret,
 } from "@/lib/admin-auth";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -24,15 +26,7 @@ export async function loginAdminAction(secret: string) {
   if (!verifyAdminSecret(secret)) {
     return { error: "Invalid admin secret key." };
   }
-  const { cookies } = await import("next/headers");
-  const cookieStore = await cookies();
-  cookieStore.set(ADMIN_COOKIE, secret, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 60 * 60 * 8, // 8 hours
-    path: "/",
-  });
+  await setAdminCookie();
   return { success: true };
 }
 
@@ -45,8 +39,8 @@ export async function logoutAdminAction() {
 }
 
 
-export async function getAdminStats(secret: string) {
-  if (!verifyAdminSecret(secret)) return null;
+export async function getAdminStats() {
+  if (!(await isAdminCookieValid())) return null;
 
   const [userCount, groupCount, messageCount, dmCount, conversationCount, groups] =
     await Promise.all([
@@ -86,15 +80,15 @@ export async function getAdminStats(secret: string) {
   };
 }
 
-export async function deleteGroupAction(secret: string, groupId: string) {
-  if (!verifyAdminSecret(secret)) return { error: "Unauthorized." };
+export async function deleteGroupAction(groupId: string) {
+  if (!(await isAdminCookieValid())) return { error: "Unauthorized." };
 
   await db.group.delete({ where: { id: groupId } });
   return { success: true };
 }
 
-export async function getGroupMembersAction(secret: string, groupId: string) {
-  if (!verifyAdminSecret(secret)) return null;
+export async function getGroupMembersAction(groupId: string) {
+  if (!(await isAdminCookieValid())) return null;
 
   const group = await db.group.findUnique({
     where: { id: groupId },
@@ -126,12 +120,8 @@ export async function getGroupMembersAction(secret: string, groupId: string) {
   };
 }
 
-export async function removeMemberAction(
-  secret: string,
-  groupId: string,
-  userId: string
-) {
-  if (!verifyAdminSecret(secret)) return { error: "Unauthorized." };
+export async function removeMemberAction(groupId: string, userId: string) {
+  if (!(await isAdminCookieValid())) return { error: "Unauthorized." };
 
   // Check if target user is the group owner - cannot remove owner
   const group = await db.group.findUnique({
@@ -166,11 +156,10 @@ export async function removeMemberAction(
 }
 
 export async function getGroupMessagesAction(
-  secret: string,
   groupId: string,
   since?: string
 ) {
-  if (!verifyAdminSecret(secret)) return null;
+  if (!(await isAdminCookieValid())) return null;
 
   const group = await db.group.findUnique({
     where: { id: groupId },
@@ -230,8 +219,8 @@ export async function getGroupMessagesAction(
 
 // ─── Direct messages (read-only monitoring) ─────────────────────────────────
 
-export async function getDmConversationsAction(secret: string) {
-  if (!verifyAdminSecret(secret)) return null;
+export async function getDmConversationsAction() {
+  if (!(await isAdminCookieValid())) return null;
 
   const conversations = await db.conversation.findMany({
     include: {
@@ -277,11 +266,10 @@ export async function getDmConversationsAction(secret: string) {
 }
 
 export async function getDmMessagesAction(
-  secret: string,
   conversationId: string,
   since?: string
 ) {
-  if (!verifyAdminSecret(secret)) return null;
+  if (!(await isAdminCookieValid())) return null;
 
   const conversation = await db.conversation.findUnique({
     where: { id: conversationId },

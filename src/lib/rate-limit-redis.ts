@@ -3,7 +3,7 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
 let redis: Redis | null = null;
-let ratelimit: Ratelimit | null = null;
+const ratelimiters = new Map<string, Ratelimit>();
 
 function getRedis() {
   if (redis) return redis;
@@ -14,17 +14,23 @@ function getRedis() {
   return redis;
 }
 
-function getRatelimit() {
-  if (ratelimit) return ratelimit;
+function getRatelimit(maxRequests: number, windowMs: number) {
   const r = getRedis();
   if (!r) return null;
-  ratelimit = new Ratelimit({
-    redis: r,
-    limiter: Ratelimit.slidingWindow(100, "60 s"),
-    analytics: true,
-    prefix: "chismisa:ratelimit",
-  });
-  return ratelimit;
+
+  const windowSec = Math.max(1, Math.ceil(windowMs / 1000));
+  const cacheKey = `${maxRequests}:${windowSec}`;
+  let rl = ratelimiters.get(cacheKey);
+  if (!rl) {
+    rl = new Ratelimit({
+      redis: r,
+      limiter: Ratelimit.slidingWindow(maxRequests, `${windowSec} s`),
+      analytics: true,
+      prefix: `chismisa:ratelimit:${cacheKey}`,
+    });
+    ratelimiters.set(cacheKey, rl);
+  }
+  return rl;
 }
 
 const WINDOW_MS = 60_000;
@@ -45,19 +51,18 @@ export async function checkRateLimit(
   maxRequests: number,
   windowMs: number = WINDOW_MS
 ): Promise<NextResponse | null> {
-  const rl = getRatelimit();
+  const rl = getRatelimit(maxRequests, windowMs);
   if (rl) {
-    return checkRateLimitRedis(rl, key, maxRequests);
+    return checkRateLimitRedis(rl, key);
   }
   return checkRateLimitMemory(key, maxRequests, windowMs);
 }
 
 async function checkRateLimitRedis(
   rl: Ratelimit,
-  key: string,
-  maxRequests: number
+  key: string
 ): Promise<NextResponse | null> {
-  const { success, limit, remaining, reset } = await rl.limit(key, { rate: maxRequests });
+  const { success, limit, remaining, reset } = await rl.limit(key);
   if (!success) {
     const headers = new Headers();
     headers.set("X-RateLimit-Limit", limit.toString());

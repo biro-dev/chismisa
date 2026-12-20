@@ -21,8 +21,6 @@ export function AdminLogin() {
         setError(result.error);
         return;
       }
-      // Store secret in sessionStorage for the panel to use with API calls
-      sessionStorage.setItem("admin_secret", secret);
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");

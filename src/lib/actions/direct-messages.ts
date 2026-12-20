@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
+import { isValidMediaUrl } from "@/lib/media-url";
 import { triggerDmEvent } from "@/lib/pusher";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -285,12 +286,18 @@ export async function sendDirectMessageAction(
     return { error: "Message is too long (max 2000 characters)." };
   }
 
-  // Validate media type if present
+  // Validate media type and URL if present
   if (media?.mediaType && !["image", "video", "voice"].includes(media.mediaType)) {
     return { error: "Invalid media type." };
   }
   if (media?.mediaUrl && !media?.mediaType) {
     return { error: "Media type is required when media URL is provided." };
+  }
+  if (media?.mediaUrl && !isValidMediaUrl(media.mediaUrl)) {
+    return { error: "Invalid media URL." };
+  }
+  if (media?.mediaThumb && !isValidMediaUrl(media.mediaThumb)) {
+    return { error: "Invalid media thumbnail URL." };
   }
 
   try {
