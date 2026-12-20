@@ -81,19 +81,21 @@ export function compressImage(
 
       let { width, height } = img;
 
-      // Only resize if larger than maxDimension
-      if (width <= maxDimension && height <= maxDimension) {
+      // Skip re-encoding only when the image is already small in both dimensions and bytes
+      if (width <= maxDimension && height <= maxDimension && file.size < 350 * 1024) {
         resolve(file);
         return;
       }
 
-      // Calculate new dimensions (maintain aspect ratio)
-      if (width > height) {
-        height = Math.round((height * maxDimension) / width);
-        width = maxDimension;
-      } else {
-        width = Math.round((width * maxDimension) / height);
-        height = maxDimension;
+      // Scale down if larger than maxDimension (maintain aspect ratio)
+      if (width > maxDimension || height > maxDimension) {
+        if (width > height) {
+          height = Math.round((height * maxDimension) / width);
+          width = maxDimension;
+        } else {
+          width = Math.round((width * maxDimension) / height);
+          height = maxDimension;
+        }
       }
 
       const canvas = document.createElement("canvas");

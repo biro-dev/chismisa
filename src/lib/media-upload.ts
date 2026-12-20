@@ -246,6 +246,14 @@ export function startMediaUpload(file: File, userId: string): UploadHandle {
         report(0);
       }
 
+      if (file.size > MAX_SERVER_UPLOAD_BYTES) {
+        try {
+          return await uploadViaClientSdk(file, userId, report, registerCancel);
+        } catch {
+          throw new Error("File is over 4MB. Try a smaller file or shorter clip.");
+        }
+      }
+
       return await uploadViaClientSdk(file, userId, report, registerCancel);
     } finally {
       settled = true;

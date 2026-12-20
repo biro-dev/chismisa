@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { isValidMediaUrl } from "@/lib/media-url";
 
 describe("isValidMediaUrl", () => {
+  it("allows same-origin /api/media/<id> URLs", () => {
+    expect(isValidMediaUrl("/api/media/a1b2c3d4e5f67890")).toBe(true);
+    expect(isValidMediaUrl("/api/media/../secret")).toBe(false);
+    expect(isValidMediaUrl("/api/media/short")).toBe(false);
+  });
+
   it("allows HTTPS Firebase Storage URLs", () => {
     expect(
       isValidMediaUrl(

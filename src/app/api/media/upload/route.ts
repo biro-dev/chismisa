@@ -3,8 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getAdminStorageBucket } from "@/lib/firebase";
+import { saveMediaFile } from "@/lib/media-store";
 
-// Stay comfortably under Vercel's 4.5MB serverless body limit.
+// Stay comfortably under Vercel's 4.5MB serverless request body limit.
 const MAX_SERVER_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 function inferContentType(file: File): string | null {
@@ -37,9 +38,10 @@ function inferContentType(file: File): string | null {
 }
 
 /**
- * Authenticated server-side media upload to Firebase Storage via Admin SDK.
- * Eliminates browser CORS issues and unauthenticated Firebase Storage rules
- * errors for photos and voice messages (<= 4MB).
+ * Authenticated media upload endpoint.
+ * 1. If Firebase Storage is configured AND its bucket is active, uploads there.
+ * 2. Otherwise (e.g. Firebase Spark plan without a Cloud Storage bucket),
+ *    stores the file directly in PostgreSQL and returns `/api/media/<id>`.
  */
 export async function POST(request: NextRequest) {
   const session = await getSession();
@@ -50,13 +52,6 @@ export async function POST(request: NextRequest) {
   const limited = await checkRateLimit(`media-upload:${session.userId}`, 30);
   if (limited) return limited;
 
-  if (!process.env.FIREBASE_SERVICE_ACCOUNT?.trim()) {
-    return NextResponse.json(
-      { error: "Server storage is not configured.", fallback: true },
-      { status: 503 }
-    );
-  }
-
   try {
     const formData = await request.formData();
     const file = formData.get("file");
@@ -66,15 +61,12 @@ export async function POST(request: NextRequest) {
     }
 
     if (file.size === 0) {
-      return NextResponse.json(
-        { error: "File is empty." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "File is empty." }, { status: 400 });
     }
 
     if (file.size > MAX_SERVER_UPLOAD_BYTES) {
       return NextResponse.json(
-        { error: "File exceeds server upload limit.", fallback: true },
+        { error: "File must be under 4MB.", fallback: true },
         { status: 413 }
       );
     }
@@ -89,33 +81,54 @@ export async function POST(request: NextRequest) {
 
     const safeName =
       file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80) || "media";
-    const objectPath = `media/${session.userId}/${Date.now()}_${randomUUID().slice(0, 8)}/${safeName}`;
-    const downloadToken = randomUUID();
-
     const buffer = Buffer.from(await file.arrayBuffer());
-    const bucket = getAdminStorageBucket();
-    const storageFile = bucket.file(objectPath);
 
-    await storageFile.save(buffer, {
-      resumable: false,
-      metadata: {
-        contentType,
-        cacheControl: "public, max-age=31536000",
-        metadata: {
-          firebaseStorageDownloadTokens: downloadToken,
-        },
-      },
+    // Try Firebase Admin Storage first when configured; gracefully fall back
+    // to PostgreSQL if the Firebase Storage bucket isn't provisioned (404).
+    if (process.env.FIREBASE_SERVICE_ACCOUNT?.trim()) {
+      try {
+        const objectPath = `media/${session.userId}/${Date.now()}_${randomUUID().slice(0, 8)}/${safeName}`;
+        const downloadToken = randomUUID();
+        const bucket = getAdminStorageBucket();
+        const storageFile = bucket.file(objectPath);
+
+        await storageFile.save(buffer, {
+          resumable: false,
+          metadata: {
+            contentType,
+            cacheControl: "public, max-age=31536000",
+            metadata: {
+              firebaseStorageDownloadTokens: downloadToken,
+            },
+          },
+        });
+
+        const url = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(
+          objectPath
+        )}?alt=media&token=${downloadToken}`;
+
+        return NextResponse.json({ url });
+      } catch (firebaseErr) {
+        console.warn(
+          "Firebase Storage upload unavailable, falling back to DB media store:",
+          firebaseErr instanceof Error ? firebaseErr.message : firebaseErr
+        );
+      }
+    }
+
+    // Store directly in PostgreSQL and serve from /api/media/<id>
+    const id = await saveMediaFile({
+      userId: session.userId,
+      contentType,
+      filename: safeName,
+      data: buffer,
     });
 
-    const url = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(
-      objectPath
-    )}?alt=media&token=${downloadToken}`;
-
-    return NextResponse.json({ url });
+    return NextResponse.json({ url: `/api/media/${id}` });
   } catch (err) {
-    console.error("Server media upload error:", err);
+    console.error("Media upload error:", err);
     return NextResponse.json(
-      { error: "Failed to upload media.", fallback: true },
+      { error: "Failed to save media. Please try again." },
       { status: 500 }
     );
   }
