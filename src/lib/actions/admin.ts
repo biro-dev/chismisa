@@ -108,6 +108,7 @@ export async function getGroupMembersAction(groupId: string) {
   return {
     id: group.id,
     name: group.name,
+    code: group.code,
     owner: { id: group.owner.id, username: group.owner.username },
     // Filter out the owner from members — the owner is already shown separately
     members: group.members
@@ -194,6 +195,7 @@ export async function getGroupMessagesAction(
   return {
     id: group.id,
     name: group.name,
+    code: group.code,
     ownerUsername: group.owner.username,
     messages: group.messages.map((msg) => ({
       id: msg.id,

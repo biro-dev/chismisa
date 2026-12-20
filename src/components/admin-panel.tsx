@@ -16,8 +16,11 @@ import {
   Menu,
   CornerUpLeft,
   LogOut,
+  Copy,
+  Check,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { showToast } from "@/lib/toast";
 import {
   getAdminStats,
   deleteGroupAction,
@@ -55,6 +58,7 @@ type GroupMember = {
 type GroupMessages = {
   id: string;
   name: string;
+  code: string;
   ownerUsername: string;
   messages: {
     id: string;
@@ -78,6 +82,7 @@ type GroupMessages = {
 type GroupDetails = {
   id: string;
   name: string;
+  code: string;
   owner: { id: string; username: string };
   members: GroupMember[];
 };
@@ -234,6 +239,20 @@ export function AdminPanel() {
   const [membersLoading, setMembersLoading] = useState(false);
   const [removingMember, setRemovingMember] = useState<string | null>(null);
   const [membersError, setMembersError] = useState("");
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  const copyGroupCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(code);
+      showToast(`Copied invite code: ${code}`);
+      setTimeout(() => {
+        setCopiedCode((prev) => (prev === code ? null : prev));
+      }, 2000);
+    } catch {
+      showToast("Could not copy code to clipboard.", "error");
+    }
+  };
 
   const handleLogout = async () => {
     await logoutAdminAction();
@@ -668,6 +687,9 @@ export function AdminPanel() {
                     <p className="text-xs text-ink-muted">
                       {group.memberCount} members · {group.messageCount} msgs
                     </p>
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-gossip">
+                      {group.code}
+                    </p>
                   </div>
                 </button>
               ))}
@@ -865,32 +887,52 @@ export function AdminPanel() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {stats?.groups.find((g) => g.id === selectedGroup) && (
-                  <>
-                    <button
-                      onClick={() => {
-                        const g = stats.groups.find(
-                          (gr) => gr.id === selectedGroup
-                        )!;
-                        handleViewMembers(g.id);
-                      }}
-                      className="flex items-center gap-1.5 rounded-lg border border-gossip/40 bg-gossip/10 px-3 py-1.5 text-xs font-semibold text-gossip transition-colors hover:bg-gossip/20"
-                      title="View members"
-                    >
-                      <Users className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Members</span>
-                    </button>
-                    <button
-                      onClick={() => handleDeleteGroup(selectedGroup)}
-                      disabled={deleting === selectedGroup}
-                      className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/20 disabled:opacity-50"
-                      title="Delete group"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Delete</span>
-                    </button>
-                  </>
-                )}
+                {(() => {
+                  const activeGroup = stats?.groups.find(
+                    (g) => g.id === selectedGroup
+                  );
+                  const code = groupMessages?.code || activeGroup?.code;
+                  return (
+                    <>
+                      {code && (
+                        <button
+                          type="button"
+                          onClick={() => void copyGroupCode(code)}
+                          className="compact flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline bg-surface-raised px-2.5 py-1.5 font-mono text-xs font-semibold text-ink-text transition-colors hover:border-gossip/50 hover:text-gossip"
+                          title="Copy group invite code"
+                        >
+                          <span>{code}</span>
+                          {copiedCode === code ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
+                      {activeGroup && (
+                        <>
+                          <button
+                            onClick={() => handleViewMembers(activeGroup.id)}
+                            className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-gossip/40 bg-gossip/10 px-3 py-1.5 text-xs font-semibold text-gossip transition-colors hover:bg-gossip/20"
+                            title="View members"
+                          >
+                            <Users className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Members</span>
+                          </button>
+                          <button
+                            onClick={() => handleDeleteGroup(selectedGroup)}
+                            disabled={deleting === selectedGroup}
+                            className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/20 disabled:opacity-50"
+                            title="Delete group"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Delete</span>
+                          </button>
+                        </>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             </div>
 
@@ -957,6 +999,21 @@ export function AdminPanel() {
                 <h3 className="text-lg font-semibold text-ink-text">
                   Members of {membersModal.name}
                 </h3>
+                {membersModal.code && (
+                  <button
+                    type="button"
+                    onClick={() => void copyGroupCode(membersModal.code)}
+                    className="compact mt-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-hairline bg-surface px-2 py-0.5 font-mono text-xs text-gossip transition-colors hover:border-gossip/50"
+                    title="Copy group invite code"
+                  >
+                    <span>{membersModal.code}</span>
+                    {copiedCode === membersModal.code ? (
+                      <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-3 w-3" aria-hidden="true" />
+                    )}
+                  </button>
+                )}
                 <p className="mt-1 text-xs text-ink-muted">
                   {membersModal.members.length + 1} total (including owner)
                 </p>
