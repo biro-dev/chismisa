@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CornerUpLeft, Pencil, Play, Plus, RefreshCw, Search, Smile, Trash2, X } from "lucide-react";
+import { CornerUpLeft, Pause, Pencil, Play, Plus, RefreshCw, Search, Smile, Trash2, X } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import type { Message, MessageReaction } from "@/lib/types";
@@ -12,6 +12,121 @@ function triggerHaptic(style: ImpactStyle) {
   if (Capacitor.isPluginAvailable("Haptics")) {
     Haptics.impact({ style }).catch(() => {});
   }
+}
+
+const VOICE_WAVE_BARS = [35, 70, 50, 90, 65, 40, 85, 55, 75, 45, 60, 30];
+
+function VoicePlayer({
+  src,
+  duration,
+  isOwn,
+}: {
+  src: string;
+  duration?: number | null;
+  isOwn: boolean;
+}) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [totalDuration, setTotalDuration] = useState<number>(duration ?? 0);
+
+  const togglePlay = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      audio.play().catch((err) => {
+        console.error("Voice playback failed:", err);
+        setPlaying(false);
+      });
+    } else {
+      audio.pause();
+    }
+  };
+
+  const displaySeconds = playing
+    ? Math.floor(currentTime)
+    : Math.floor(totalDuration || duration || 0);
+
+  return (
+    <div
+      className={`flex min-w-[200px] items-center gap-3 rounded-2xl px-3 py-2 ${
+        isOwn ? "bg-black/15" : "bg-ink/50"
+      }`}
+    >
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        className="hidden"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          setProgress(0);
+          setCurrentTime(0);
+        }}
+        onLoadedMetadata={(e) => {
+          const d = e.currentTarget.duration;
+          if (Number.isFinite(d) && d > 0) setTotalDuration(d);
+        }}
+        onTimeUpdate={(e) => {
+          const cur = e.currentTarget.currentTime;
+          const dur =
+            Number.isFinite(e.currentTarget.duration) &&
+            e.currentTarget.duration > 0
+              ? e.currentTarget.duration
+              : totalDuration || duration || 0;
+          setCurrentTime(cur);
+          if (dur > 0) setProgress(Math.min(100, (cur / dur) * 100));
+        }}
+      />
+      <button
+        type="button"
+        aria-label={playing ? "Pause voice message" : "Play voice message"}
+        onClick={togglePlay}
+        className={`compact flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 ${
+          isOwn ? "bg-white/20 text-white" : "bg-gossip-deep text-white"
+        }`}
+      >
+        {playing ? (
+          <Pause className="h-4 w-4 fill-current" aria-hidden="true" />
+        ) : (
+          <Play className="ml-0.5 h-4 w-4 fill-current" aria-hidden="true" />
+        )}
+      </button>
+      <div className="flex-1">
+        <div className="flex h-5 items-center gap-[3px]" aria-hidden>
+          {VOICE_WAVE_BARS.map((pct, idx) => {
+            const barProgress = ((idx + 1) / VOICE_WAVE_BARS.length) * 100;
+            const active = progress >= barProgress - 4;
+            return (
+              <span
+                key={idx}
+                className={`w-[3px] flex-1 rounded-full transition-colors ${
+                  isOwn
+                    ? active
+                      ? "bg-white"
+                      : "bg-white/40"
+                    : active
+                    ? "bg-gossip"
+                    : "bg-gossip/35"
+                }`}
+                style={{ height: `${pct}%` }}
+              />
+            );
+          })}
+        </div>
+        {displaySeconds > 0 && (
+          <p className="mt-1 text-[10px] tabular-nums opacity-75">
+            {Math.floor(displaySeconds / 60)}:
+            {(displaySeconds % 60).toString().padStart(2, "0")}
+          </p>
+        )}
+      </div>
+    </div>
+  );
 }
 
 // Circular upload progress — Messenger-style ring shown over media bubbles
@@ -632,53 +747,11 @@ export const MessageBubble = memo(function MessageBubble({
                     />
                   )}
                   {msg.mediaType === "voice" && (
-                    <div
-                      className={`flex min-w-[200px] items-center gap-3 rounded-2xl px-3 py-2 ${
-                        isOwn ? "bg-black/15" : "bg-ink/50"
-                      }`}
-                    >
-                      <audio src={msg.mediaUrl} preload="metadata" className="hidden" id={`audio-${msg.id}`} />
-                      <button
-                        type="button"
-                        aria-label="Play voice message"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const audio = document.getElementById(`audio-${msg.id}`) as HTMLAudioElement;
-                          if (audio) {
-                            if (audio.paused) audio.play();
-                            else audio.pause();
-                          }
-                        }}
-                        className={`compact flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 ${
-                          isOwn
-                            ? "bg-white/20 text-white"
-                            : "bg-gossip-deep text-white"
-                        }`}
-                      >
-                        <Play className="ml-0.5 h-4 w-4 fill-current" aria-hidden="true" />
-                      </button>
-                      <div className="flex-1">
-                        <div className="flex h-5 items-center gap-[3px]" aria-hidden>
-                          {[35, 70, 50, 90, 65, 40, 85, 55, 75, 45, 60, 30].map(
-                            (pct, idx) => (
-                              <span
-                                key={idx}
-                                className={`w-[3px] flex-1 rounded-full ${
-                                  isOwn ? "bg-white/55" : "bg-gossip/60"
-                                }`}
-                                style={{ height: `${pct}%` }}
-                              />
-                            )
-                          )}
-                        </div>
-                        {msg.mediaDuration && (
-                          <p className="mt-1 text-[10px] tabular-nums opacity-75">
-                            {Math.floor(msg.mediaDuration / 60)}:
-                            {(msg.mediaDuration % 60).toString().padStart(2, "0")}
-                          </p>
-                        )}
-                      </div>
-                    </div>
+                    <VoicePlayer
+                      src={msg.mediaUrl}
+                      duration={msg.mediaDuration}
+                      isOwn={isOwn}
+                    />
                   )}
                 {/* Uploading overlay — Messenger-style progress ring */}
                 {msg.mediaStatus === "uploading" && (

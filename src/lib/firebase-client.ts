@@ -3,14 +3,18 @@
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import { getStorage } from "firebase/storage";
 
-// Firebase client configuration — same project as push notifications
+// Firebase client configuration — same public web config as push notifications
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  apiKey:
+    process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
+    "AIzaSyBxSIDjdwGirCjH8kvhpIUEwkQmRg8Hj3Y",
   authDomain: "chismisa-fd9b8.firebaseapp.com",
   projectId: "chismisa-fd9b8",
   storageBucket: "chismisa-fd9b8.firebasestorage.app",
   messagingSenderId: "125114823607",
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "1:125114823607:web:f912492a40e761b01aae32",
+  appId:
+    process.env.NEXT_PUBLIC_FIREBASE_APP_ID ||
+    "1:125114823607:web:f912492a40e761b01aae32",
 };
 
 let firebaseApp: FirebaseApp | undefined;

@@ -1,11 +1,16 @@
 import "server-only";
 import { initializeApp, cert, getApps, type App } from "firebase-admin/app";
 import { getMessaging as getAdminMessaging } from "firebase-admin/messaging";
+import { getStorage as getAdminStorageSdk } from "firebase-admin/storage";
 
 // Initialize Firebase Admin SDK (server-side only) using the service account JSON
 // passed via the FIREBASE_SERVICE_ACCOUNT env var. We support two modes:
 //  1. A filesystem path (e.g. "./chismisa-fd9b8-firebase-adminsdk-fbsvc-25be00d301.json")
 //  2. A raw JSON string (set directly in env vars / .env)
+
+const DEFAULT_STORAGE_BUCKET =
+  process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ||
+  "chismisa-fd9b8.firebasestorage.app";
 
 let firebaseApp: App | undefined;
 
@@ -38,6 +43,7 @@ export function getFirebaseAdmin(): App {
 
   firebaseApp = initializeApp({
     credential: cert(credential),
+    storageBucket: DEFAULT_STORAGE_BUCKET,
   });
 
   return firebaseApp;
@@ -46,4 +52,9 @@ export function getFirebaseAdmin(): App {
 export function getMessaging() {
   const app = getFirebaseAdmin();
   return getAdminMessaging(app);
+}
+
+export function getAdminStorageBucket() {
+  const app = getFirebaseAdmin();
+  return getAdminStorageSdk(app).bucket(DEFAULT_STORAGE_BUCKET);
 }

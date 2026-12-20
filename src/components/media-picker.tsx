@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, Mic, RefreshCw, Square, Video, X } from "lucide-react";
+import { Image as ImageIcon, Mic, RefreshCw, Square, Video, X } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import {
   compressImage,
@@ -17,6 +17,8 @@ import {
 } from "@/lib/media-upload";
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const IMAGE_EXT_RE = /\.(jpe?g|png|gif|webp|heic|heif|avif|bmp)$/i;
+const VIDEO_EXT_RE = /\.(mp4|mov|webm|mkv|m4v|3gp)$/i;
 
 type UploadStatus = "uploading" | "ready" | "failed";
 
@@ -28,48 +30,22 @@ type MediaPickerProps = {
 };
 
 /**
- * Request microphone permission on native platforms (Android/iOS) and web.
- * Uses getUserMedia to trigger the platform/browser permission dialog.
- */
-async function requestMicrophonePermission(): Promise<{ granted: boolean; denied: boolean }> {
-  try {
-    // Check if mediaDevices API is available
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      return { granted: false, denied: false };
-    }
-
-    // Trigger permission dialog via getUserMedia
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    // Immediately stop the stream - we just wanted to check permission
-    stream.getTracks().forEach((track) => track.stop());
-    return { granted: true, denied: false };
-  } catch (err) {
-    console.error("Microphone permission request failed:", err);
-    // Check if error indicates permission denial
-    if (err instanceof Error && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
-      return { granted: false, denied: true };
-    }
-    return { granted: false, denied: false };
-  }
-}
-
-/**
  * Composer media controls — Messenger-style, never blocking:
  *
  * - Picking a photo/video (or stopping a voice recording) creates a draft
  *   immediately: the upload starts in the background and a small chip above
  *   the input shows live progress. The user can keep typing and send right
  *   away; the chat hook awaits the upload when the message is sent.
- * - There is no modal and no "stuck sending" state: failed uploads offer a
- *   retry on the chip (before send) and on the bubble itself (after send).
  */
 export function MediaPicker({ userId, draft, onDraftChange }: MediaPickerProps) {
   const [error, setError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
 
   // Voice recording state
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const discardRef = useRef(false);
   const recordingTimeRef = useRef(0);
@@ -89,20 +65,39 @@ export function MediaPicker({ userId, draft, onDraftChange }: MediaPickerProps) 
     ? progressInfo?.draftId === draft.id ? progressInfo.progress : 0
     : 0;
 
+  // Clean up any active recording stream on unmount
+  useEffect(() => {
+    return () => {
+      if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+      }
+    };
+  }, []);
+
   // Subscribe to the active draft's upload promise + progress.
   useEffect(() => {
     if (!draft) return;
     const draftId = draft.id;
     let active = true;
     const unsubscribe = draft.handle.onProgress((p) => {
-      setProgressInfo({ draftId, progress: p });
+      if (active) setProgressInfo({ draftId, progress: p });
     });
     draft.handle.promise.then(
       () => {
-        if (active) setStatusInfo({ draftId, status: "ready" });
+        if (active) {
+          setUploadError(null);
+          setStatusInfo({ draftId, status: "ready" });
+        }
       },
-      () => {
-        if (active) setStatusInfo({ draftId, status: "failed" });
+      (err: unknown) => {
+        if (active) {
+          console.error("Media upload failed:", err);
+          setUploadError(
+            err instanceof Error ? err.message : "Upload failed"
+          );
+          setStatusInfo({ draftId, status: "failed" });
+        }
       }
     );
     return () => {
@@ -116,6 +111,7 @@ export function MediaPicker({ userId, draft, onDraftChange }: MediaPickerProps) 
     if (!draft) return;
     draft.handle.cancel();
     URL.revokeObjectURL(draft.localUrl);
+    setUploadError(null);
     onDraftChange(null);
   }, [draft, onDraftChange]);
 
@@ -125,44 +121,52 @@ export function MediaPicker({ userId, draft, onDraftChange }: MediaPickerProps) 
       if (!file) return;
       e.target.value = "";
 
+      if (file.size === 0) {
+        setError("Selected file is empty.");
+        return;
+      }
+
       if (file.size > MAX_FILE_SIZE) {
         setError("File too large. Maximum size is 50MB.");
         return;
       }
 
       setError(null);
-      
-      // Validate file type
-      if (type === "image" && !file.type.startsWith("image/")) {
+      setUploadError(null);
+
+      // Validate file type — allow empty file.type on Android WebViews if extension matches
+      const isImage =
+        file.type.startsWith("image/") ||
+        (!file.type && IMAGE_EXT_RE.test(file.name));
+      const isVideo =
+        file.type.startsWith("video/") ||
+        (!file.type && VIDEO_EXT_RE.test(file.name));
+
+      if (type === "image" && !isImage) {
         setError("Invalid file type. Please select an image file.");
         return;
       }
-      if (type === "video" && !file.type.startsWith("video/")) {
+      if (type === "video" && !isVideo) {
         setError("Invalid file type. Please select a video file.");
         return;
       }
 
-      // Compress images before upload (skip for videos)
+      // Compress images before upload so photos fit comfortably under 4MB and send fast
       if (type === "image") {
         try {
           const originalSize = file.size;
-          const compressedFile = await compressImage(file, 1200, 0.75);
-          // Only use compressed file if it's actually smaller
+          const compressedFile = await compressImage(file, 1280, 0.78);
           if (compressedFile.size < originalSize) {
             file = compressedFile;
-            console.log("Image compressed: " + formatFileSize(originalSize) + " -> " + formatFileSize(file.size));
           }
         } catch (err) {
           console.warn("Image compression failed, using original:", err);
-          // Continue with original file - compression is optional
         }
       }
 
       // Replacing an existing draft? Tear the old one down first.
       if (draft) discardDraft();
 
-      // Draft creation starts the background upload immediately — the chip
-      // below shows progress, and the message can be sent at any moment.
       onDraftChange(createMediaDraft(file, type, userId, null));
     },
     [userId, draft, discardDraft, onDraftChange]
@@ -170,65 +174,79 @@ export function MediaPicker({ userId, draft, onDraftChange }: MediaPickerProps) 
 
   const startRecording = useCallback(async () => {
     try {
-      // Check if mediaDevices API is available
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia
+      ) {
         setError("Voice recording is not supported on this device.");
         return;
       }
 
-      // Get supported MIME type first (before permission request)
-      const mimeType = getSupportedMimeType();
-      
-      // Request microphone permission - this will trigger the permission dialog
-      // On native platforms, this uses Capacitor's Permissions API if available
-      const permission = await requestMicrophonePermission();
-      
-      if (!permission.granted) {
-        // Provide helpful instructions based on platform
-        const isNative = Capacitor.isNativePlatform();
-        if (permission.denied) {
-          // Permission was explicitly denied
-          const instructions = isNative
-            ? "Microphone access denied. Please enable microphone permission in your device settings: Settings > Apps > Chismisa > Permissions > Microphone."
-            : "Microphone access denied. Please allow microphone permission in your browser settings and refresh the page.";
-          setError(instructions);
-        } else {
-          // Permission dialog was dismissed or not available
-          setError("Microphone permission is required to record voice messages.");
-        }
+      if (typeof MediaRecorder === "undefined") {
+        setError("Voice recording is not supported in this browser.");
         return;
       }
-      
-      // Permission granted - get the audio stream
+
+      // Request microphone stream ONCE — avoids double getUserMedia races on mobile WebViews
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      
-      const options = mimeType ? { mimeType } : undefined;
-      const mediaRecorder = new MediaRecorder(stream, options);
+      streamRef.current = stream;
+
+      const supportedMime = getSupportedMimeType();
+      let mediaRecorder: MediaRecorder;
+      try {
+        mediaRecorder = supportedMime
+          ? new MediaRecorder(stream, { mimeType: supportedMime })
+          : new MediaRecorder(stream);
+      } catch {
+        // Fallback if browser advertised the MIME type but rejects options
+        mediaRecorder = new MediaRecorder(stream);
+      }
+
       mediaRecorderRef.current = mediaRecorder;
       chunksRef.current = [];
       discardRef.current = false;
       recordingTimeRef.current = 0;
-      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
+      };
+
       mediaRecorder.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
-        if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
-        const elapsed = recordingTimeRef.current;
+        streamRef.current = null;
+        if (recordingIntervalRef.current) {
+          clearInterval(recordingIntervalRef.current);
+          recordingIntervalRef.current = null;
+        }
+        const elapsed = Math.max(1, recordingTimeRef.current);
         setRecording(false);
         setRecordingTime(0);
 
-        // Recording cancelled — drop the chunks.
         if (discardRef.current) return;
 
-        const blob = new Blob(chunksRef.current, { type: mimeType || "audio/webm" });
-        const ext = getExtensionForMimeType(mimeType || "audio/webm");
-        const file = new File([blob], "voice_" + Date.now() + ext, { type: mimeType || "audio/webm" });
+        const actualMime =
+          mediaRecorder.mimeType || supportedMime || "audio/webm";
+        const cleanMime = actualMime.split(";")[0].trim() || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: cleanMime });
+
+        if (blob.size === 0) {
+          setError("Recording was empty. Please try speaking a little longer.");
+          return;
+        }
+
+        const ext = getExtensionForMimeType(cleanMime);
+        const file = new File([blob], `voice_${Date.now()}${ext}`, {
+          type: cleanMime,
+        });
         setError(null);
+        setUploadError(null);
         if (draft) discardDraft();
-        // Duration comes from the recording timer (reliable for WebM blobs,
-        // whose metadata duration is often Infinity/NaN).
         onDraftChange(createMediaDraft(file, "voice", userId, elapsed));
       };
-      mediaRecorder.start();
+
+      // Emit chunks every 250ms so even brief recordings always produce valid audio data
+      mediaRecorder.start(250);
       setRecording(true);
       setRecordingTime(0);
       recordingIntervalRef.current = setInterval(() => {
@@ -238,108 +256,240 @@ export function MediaPicker({ userId, draft, onDraftChange }: MediaPickerProps) 
       setError(null);
     } catch (err) {
       console.error("Voice recording error:", err);
-      
-      // Handle specific error types
+
       if (err instanceof Error) {
-        if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
-          // Provide helpful instructions based on platform
+        if (
+          err.name === "NotAllowedError" ||
+          err.name === "PermissionDeniedError"
+        ) {
           const isNative = Capacitor.isNativePlatform();
-          const instructions = isNative
-            ? "Microphone access denied. Please enable microphone permission in your device settings: Settings > Apps > Chismisa > Permissions > Microphone."
-            : "Microphone access denied. Please allow microphone permission in your browser settings and refresh the page.";
-          setError(instructions);
-        } else if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
-          setError("No microphone found. Please connect a microphone and try again.");
-        } else if (err.name === "NotReadableError" || err.name === "TrackStartError") {
-          setError("Microphone is in use by another app. Please close other apps and try again.");
+          setError(
+            isNative
+              ? "Microphone access denied. Enable it in Settings > Apps > Chismisa > Permissions > Microphone."
+              : "Microphone access denied. Please allow microphone permission in your browser settings."
+          );
+        } else if (
+          err.name === "NotFoundError" ||
+          err.name === "DevicesNotFoundError"
+        ) {
+          setError("No microphone found. Connect a microphone and try again.");
+        } else if (
+          err.name === "NotReadableError" ||
+          err.name === "TrackStartError"
+        ) {
+          setError(
+            "Microphone is in use by another app. Close other apps and try again."
+          );
         } else {
-          setError("Could not start voice recording. Error: " + err.message);
+          setError("Could not start voice recording: " + err.message);
         }
       } else {
-        setError("Could not start voice recording. Please check your microphone.");
+        setError("Could not start voice recording. Check your microphone.");
       }
     }
   }, [userId, draft, discardDraft, onDraftChange]);
 
   const stopRecording = useCallback(() => {
-    if (mediaRecorderRef.current && recording) mediaRecorderRef.current.stop();
-  }, [recording]);
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      recorder.stop();
+    }
+  }, []);
 
   const cancelRecording = useCallback(() => {
-    if (mediaRecorderRef.current && recording) {
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
       discardRef.current = true;
-      mediaRecorderRef.current.stop();
+      recorder.stop();
     }
-  }, [recording]);
+  }, []);
 
   /** Chip-level retry: start a fresh upload for the same file. */
   const retryUpload = useCallback(() => {
     if (!draft || status !== "failed") return;
+    setUploadError(null);
     const fresh = startMediaUpload(draft.file, userId);
     setStatusInfo({ draftId: draft.id, status: "uploading" });
     setProgressInfo({ draftId: draft.id, progress: 0 });
-    // Immutable swap so the chat hook's send path picks up the new upload.
     onDraftChange({ ...draft, handle: fresh });
   }, [draft, status, userId, onDraftChange]);
 
   const recordingControlsDisabled = recording;
 
   return (
-    <div className="relative flex items-center gap-1">
-      <input ref={imageInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handleFileSelect(e, "image")} />
-      <input ref={videoInputRef} type="file" accept="video/*" capture="environment" className="hidden" onChange={(e) => handleFileSelect(e, "video")} />
-      <button type="button" onClick={() => imageInputRef.current?.click()} disabled={recordingControlsDisabled} className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-surface-raised hover:text-gossip disabled:opacity-40" title="Send image"><Camera className="h-4 w-4" /></button>
-      <button type="button" onClick={() => videoInputRef.current?.click()} disabled={recordingControlsDisabled} className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-surface-raised hover:text-gossip disabled:opacity-40" title="Send video"><Video className="h-4 w-4" /></button>
-      <button type="button" onClick={() => { if (recording) stopRecording(); else startRecording(); }} disabled={!!draft} className={`rounded-lg p-2 transition-colors disabled:opacity-40 ${recording ? "bg-red-500 text-white" : "text-ink-muted hover:bg-surface-raised hover:text-gossip"}`} title={recording ? "Stop recording" : "Record voice message"}>
-        {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+    <div className="relative flex items-center gap-0.5">
+      {/* No capture="environment" — lets mobile users pick from Gallery OR Camera */}
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => void handleFileSelect(e, "image")}
+      />
+      <input
+        ref={videoInputRef}
+        type="file"
+        accept="video/*"
+        className="hidden"
+        onChange={(e) => void handleFileSelect(e, "video")}
+      />
+      <button
+        type="button"
+        onClick={() => imageInputRef.current?.click()}
+        disabled={recordingControlsDisabled}
+        aria-label="Send photo"
+        className="compact cursor-pointer rounded-full p-2 text-ink-muted transition-colors hover:bg-surface-raised hover:text-gossip disabled:opacity-40"
+        title="Send photo"
+      >
+        <ImageIcon className="h-4 w-4" aria-hidden="true" />
       </button>
+      <button
+        type="button"
+        onClick={() => videoInputRef.current?.click()}
+        disabled={recordingControlsDisabled}
+        aria-label="Send video"
+        className="compact cursor-pointer rounded-full p-2 text-ink-muted transition-colors hover:bg-surface-raised hover:text-gossip disabled:opacity-40"
+        title="Send video"
+      >
+        <Video className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          if (recording) stopRecording();
+          else void startRecording();
+        }}
+        disabled={!!draft}
+        aria-label={recording ? "Stop recording" : "Record voice message"}
+        className={`compact cursor-pointer rounded-full p-2 transition-colors disabled:opacity-40 ${
+          recording
+            ? "bg-red-500 text-white shadow-sm"
+            : "text-ink-muted hover:bg-surface-raised hover:text-gossip"
+        }`}
+        title={recording ? "Stop recording" : "Record voice message"}
+      >
+        {recording ? (
+          <Square className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Mic className="h-4 w-4" aria-hidden="true" />
+        )}
+      </button>
+
       {recording && (
         <>
-          <span className="animate-pulse text-xs font-medium text-red-500">{formatDuration(recordingTime)}</span>
-          <button type="button" onClick={cancelRecording} className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink-text" title="Cancel recording"><X className="h-4 w-4" /></button>
+          <span className="animate-pulse pl-1 font-mono text-xs font-medium text-red-500 tabular-nums">
+            {formatDuration(recordingTime)}
+          </span>
+          <button
+            type="button"
+            onClick={cancelRecording}
+            aria-label="Cancel recording"
+            className="compact cursor-pointer rounded-full p-1.5 text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink-text"
+            title="Cancel recording"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </>
       )}
 
       {/* Draft chip — live upload progress, never blocks the composer */}
       {draft && (
-        <div className="absolute bottom-full left-0 z-30 mb-2 w-72 rounded-xl border border-hairline bg-surface-raised p-2 shadow-xl">
-          <div className="flex items-center gap-2">
+        <div className="absolute bottom-full left-0 z-30 mb-3 w-72 rounded-2xl border border-hairline bg-surface p-2.5 shadow-2xl">
+          <div className="flex items-center gap-2.5">
             {draft.mediaType === "image" && (
-              <img src={draft.localUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+              <img
+                src={draft.localUrl}
+                alt=""
+                className="h-10 w-10 shrink-0 rounded-xl object-cover"
+              />
             )}
             {draft.mediaType === "video" && (
-              <video src={draft.localUrl} muted playsInline className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+              <video
+                src={draft.localUrl}
+                muted
+                playsInline
+                className="h-10 w-10 shrink-0 rounded-xl object-cover"
+              />
             )}
             {draft.mediaType === "voice" && (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gossip-deep text-white"><Mic className="h-4 w-4" /></div>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gossip-deep text-white">
+                <Mic className="h-4 w-4" aria-hidden="true" />
+              </div>
             )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium text-ink-text">
-                {draft.mediaType === "voice" ? `Voice message${draft.mediaDuration ? ` (${formatDuration(draft.mediaDuration)})` : ""}` : draft.file.name}
+                {draft.mediaType === "voice"
+                  ? `Voice message${
+                      draft.mediaDuration
+                        ? ` (${formatDuration(draft.mediaDuration)})`
+                        : ""
+                    }`
+                  : draft.file.name}
               </p>
               {status === "uploading" && (
                 <div className="mt-1">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface">
-                    <div className="h-full rounded-full bg-gossip transition-all" style={{ width: `${Math.max(3, progress)}%` }} />
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-raised">
+                    <div
+                      className="h-full rounded-full bg-gossip transition-[width]"
+                      style={{ width: `${Math.max(5, progress)}%` }}
+                    />
                   </div>
-                  <p className="mt-0.5 text-[10px] text-ink-muted">Uploading… {Math.round(progress)}%</p>
+                  <p className="mt-0.5 text-[10px] text-ink-muted tabular-nums">
+                    Uploading… {Math.round(progress)}%
+                  </p>
                 </div>
               )}
               {status === "ready" && (
-                <p className="mt-0.5 text-[10px] text-gossip">{formatFileSize(draft.mediaSize)} · Ready to send</p>
+                <p className="mt-0.5 text-[10px] text-emerald-500">
+                  {formatFileSize(draft.mediaSize)} · Ready to send
+                </p>
               )}
               {status === "failed" && (
-                <p className="mt-0.5 text-[10px] text-red-400">Upload failed</p>
+                <p className="mt-0.5 truncate text-[10px] text-red-400" title={uploadError ?? undefined}>
+                  {uploadError || "Upload failed"}
+                </p>
               )}
             </div>
-            {status === "failed" ? (
-              <button onClick={retryUpload} className="rounded-full p-1.5 text-ink-muted transition-colors hover:bg-surface hover:text-gossip" title="Retry upload"><RefreshCw className="h-4 w-4" /></button>
-            ) : null}
-            <button onClick={discardDraft} className="rounded-full p-1.5 text-ink-muted transition-colors hover:bg-surface hover:text-ink-text" title="Remove attachment"><X className="h-4 w-4" /></button>
+            {status === "failed" && (
+              <button
+                type="button"
+                onClick={retryUpload}
+                aria-label="Retry upload"
+                className="compact cursor-pointer rounded-full p-1.5 text-ink-muted transition-colors hover:bg-surface-raised hover:text-gossip"
+                title="Retry upload"
+              >
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={discardDraft}
+              aria-label="Remove attachment"
+              className="compact cursor-pointer rounded-full p-1.5 text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink-text"
+              title="Remove attachment"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
         </div>
       )}
-      {error && <div className="absolute bottom-full left-0 mb-2 rounded-lg bg-red-500 px-3 py-1 text-xs text-white shadow-lg">{error}</div>}
+
+      {error && (
+        <div
+          role="alert"
+          className="absolute bottom-full left-0 z-30 mb-3 flex max-w-xs items-center gap-2 rounded-xl border border-red-500/30 bg-red-600 px-3 py-2 text-xs text-white shadow-xl"
+        >
+          <span className="flex-1">{error}</span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            aria-label="Dismiss error"
+            className="compact cursor-pointer rounded-full p-0.5 opacity-80 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
