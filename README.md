@@ -111,3 +111,19 @@ Vercel will automatically run `npm install` (which runs `prisma generate`) and `
 - 🔔 **Push notifications** — FCM on Android (Capacitor) and web, with tap-through to the group
 - 🌓 **Dark/light theme**, toasts, jump-to-bottom, and sliding session renewal (active users stay logged in)
 - 🛡️ **Admin panel** — `/chismis-admin` with secret-key access to view/delete groups & messages
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Web["Web Browser / Capacitor Android App"] -->|HTTPS + JWT| Next["Next.js 16 App Router (Vercel)"]
+    Next -->|Prisma ORM| DB[("PostgreSQL")]
+    Next -->|Real-time Events| Pusher["Pusher (with 30s Polling Fallback)"]
+    Next -->|Push Notifications| FCM["Firebase Cloud Messaging"]
+    Pusher -->|Live Updates| Web
+    FCM -->|Push Alerts| Web
+```
+
+## License
+
+This project is licensed under the [MIT License](./LICENSE).
